@@ -20,7 +20,7 @@ This file covers setup and how each part is wired.
 2. Boot the Pi with the screen connected and finish any first-boot prompts.
 3. On the Pi, clone this repo (or your own fork of it) into `~/kitchen-display`, then install:
    ```
-   git clone https://github.com/OWNER/public-kitchen-display.git ~/kitchen-display
+   git clone https://github.com/ElGwd/public-kitchen-display.git ~/kitchen-display
    cd ~/kitchen-display
    bash install.sh
    sudo reboot
