@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Kitchen home button",
+  "version": "1",
+  "description": "Adds a Home button to other sites on the kitchen screen.",
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*"],
+    "exclude_matches": ["http://localhost/*"],
+    "js": ["home.js"]
+  }]
+}

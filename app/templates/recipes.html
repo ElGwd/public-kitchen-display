@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Our recipes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/theme.js"></script>
+<script src="/static/lang.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:32px 32px 160px; font:22px/1.4 var(--sans);
+         background:var(--bg); color:var(--fg); }
+  .scene { position:fixed; z-index:0; }
+  header, main { position:relative; z-index:1; }
+  header { display:flex; align-items:center; gap:18px; margin-bottom:8px; }
+  header svg { flex:none; }
+  h1 { flex:1; margin:0; font:800 46px/1.1 var(--sans); color:var(--head); }
+  .home { padding:12px 28px; font:700 20px var(--sans); border:1.5px solid var(--edge); border-radius:999px;
+          background:var(--panel); color:var(--fg); }
+  h2 { margin:28px 0 2px; font:800 32px/1.2 var(--sans); color:var(--head); }
+  h3 { margin:10px 0 10px; font-size:15px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; }
+  .carbs { display:flex; flex-wrap:wrap; gap:8px 40px; }
+  .grid { display:flex; flex-wrap:wrap; gap:16px; }
+  .card { all:unset; box-sizing:border-box; width:270px; min-height:130px; padding:20px 22px; cursor:pointer;
+          display:flex; flex-direction:column; justify-content:space-between; gap:12px;
+          border-radius:18px; background:var(--panel); border:1.5px solid var(--edge); }
+  .card:active { background:var(--accent); color:var(--on-accent); }
+  .card b { font:800 25px/1.2 var(--sans); }
+  .card small { color:var(--muted); font-size:17px; }
+  .card:active small { color:inherit; }
+  .empty { color:var(--muted); }
+</style>
+</head>
+<body>
+  <svg class="scene day" aria-hidden="true" viewBox="0 0 1536 170" style="bottom:0">
+    <path d="M0 70 C 180 20, 360 40, 520 75 S 860 20, 1040 55 S 1360 30, 1536 60 L1536 170 L0 170 Z" fill="#c9d9a8"/>
+    <path d="M0 110 C 220 70, 420 120, 640 100 S 1020 60, 1240 95 S 1450 85, 1536 100 L1536 170 L0 170 Z" fill="#a6c283"/>
+    <path d="M0 145 C 300 115, 560 160, 860 140 S 1300 120, 1536 140 L1536 170 L0 170 Z" fill="#82a86a"/>
+  </svg>
+  <svg class="scene night" aria-hidden="true" viewBox="0 0 1536 200" style="top:0">
+    <g fill="#f3e9d2" opacity=".5">
+      <circle cx="620" cy="40" r="1.6"/><circle cx="760" cy="90" r="1.2"/><circle cx="880" cy="30" r="2"/>
+      <circle cx="1010" cy="70" r="1.3"/><circle cx="1240" cy="34" r="1.6"/><circle cx="1380" cy="110" r="1"/>
+    </g>
+    <path d="M1160 48 a26 26 0 1 0 24 36 a20 20 0 1 1 -24 -36 Z" fill="#f0d28c" opacity=".85"/>
+  </svg>
+  <svg class="scene night" aria-hidden="true" viewBox="0 0 1536 134" style="bottom:0">
+    <path d="M0 60 C 200 15, 420 40, 640 20 S 1060 0, 1260 25 S 1450 15, 1536 20 L1536 134 L0 134 Z" fill="#242c42"/>
+    <path d="M0 100 C 260 70, 540 110, 860 85 S 1320 70, 1536 90 L1536 134 L0 134 Z" fill="#161b29"/>
+  </svg>
+
+  <header>
+    <svg aria-hidden="true" viewBox="0 0 120 100" width="84" height="70">
+      <g fill="none" style="stroke:var(--muted)" stroke-width="3" stroke-linecap="round">
+        <path d="M44 28 c-7 -7 7 -11 0 -20"/><path d="M60 24 c-7 -7 7 -11 0 -20"/><path d="M76 28 c-7 -7 7 -11 0 -20"/>
+      </g>
+      <rect x="15" y="54" width="14" height="7" rx="3.5" style="fill:var(--accent)"/>
+      <rect x="91" y="54" width="14" height="7" rx="3.5" style="fill:var(--accent)"/>
+      <rect x="26" y="46" width="68" height="40" rx="12" style="fill:var(--accent)"/>
+      <path d="M28 46 Q60 30 92 46 Z" style="fill:var(--accent)"/>
+      <circle cx="60" cy="36" r="4.5" style="fill:var(--accent)"/>
+      <path d="M36 58 v16" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <h1>Our recipes</h1>
+    <button class="home" onclick="location.href='/home'">Home</button>
+  </header>
+
+  <main>
+    {% for meat, carbs in groups %}
+    <h2>{{ meat }}</h2>
+    <div class="carbs">
+      {% for carb, cards in carbs %}
+      <section>
+        <h3>{{ carb }}</h3>
+        <div class="grid">
+          {% for c in cards %}
+          <button class="card" onclick="cook({{ c.url|tojson|forceescape }})"><b data-mt>{{ c.title }}</b>
+            <small>{{ [c.time, ('Serves ' ~ c.serves) if c.serves] | select | join(' · ') }}</small></button>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+    {% else %}<p class="empty">No recipe cards yet.</p>{% endfor %}
+  </main>
+<script>
+  async function cook(url) {
+    await fetch('/api/send', {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                              body: JSON.stringify({url})});
+    location.href = '/recipe';  // the app saved the recipe; open it here in case switching tabs through Chromium failed
+  }
+</script>
+  {% include "_video.html" %}
+</body>
+</html>

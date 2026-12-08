@@ -1,0 +1,18 @@
+#!/bin/bash
+# Control the kitchen screen from a terminal.
+#   kitchen send URL          show a link (recipes open in recipe mode)
+#   kitchen home              back to the dashboard
+#   kitchen timer MIN [NAME]  start a timer
+#   kitchen update            pull the latest code from GitHub, restart the app and reload the screen
+[ -f /etc/kitchen-display.conf ] && . /etc/kitchen-display.conf
+URL="http://localhost:${KITCHEN_PORT:-80}"
+
+post() { curl -s -X POST -H 'Accept: application/json' "$@"; echo; }
+
+case "$1" in
+    send)    post --data-urlencode "url=$2" "$URL/api/send" ;;
+    home)    post "$URL/api/home" ;;
+    timer)   post --data-urlencode "minutes=$2" --data-urlencode "name=${3:-}" "$URL/api/timers" ;;
+    update)  sudo -n /usr/local/bin/kitchen-update && sleep 3 && post "$URL/api/home" ;;  # reload so the screen shows the new code
+    *)       sed -n '2,6p' "$0" | sed 's/^# \?//'; exit 1 ;;
+esac

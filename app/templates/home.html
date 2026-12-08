@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kitchen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/theme.js"></script>
+<script src="/static/lang.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<style>
+  * { box-sizing:border-box; }
+  /* a rail on the left (clock, weather, drives, buttons, QR code), then two rows of panels */
+  body { margin:0; height:100vh; display:grid; grid-template-columns:300px minmax(0, 1fr); gap:20px; padding:20px;
+         font:20px/1.4 var(--sans); background:var(--bg); color:var(--fg); cursor:none; overflow:hidden; }
+  button { font-family:var(--sans); }
+  .rail, .panel { display:flex; flex-direction:column; min-height:0; padding:20px; background:var(--panel);
+                  border:1.5px solid var(--edge); border-radius:28px; }
+  .rail { gap:12px; overflow:auto; scrollbar-width:none; }
+  .rail > div:empty { display:none; }
+  .rail.no-qr .qr { display:none; }
+  .rail.no-qr #settings { margin-top:auto; }   /* Settings stays at the bottom */
+  #time { font:700 72px/1 var(--mono); letter-spacing:-.04em; }
+  #date { margin-top:6px; font-size:17px; font-weight:600; color:var(--muted); }
+  /* the household calendar (from Home Assistant): a line under the date, and the full view when the clock is tapped */
+  #today-line { margin-top:10px; font-size:15px; font-weight:600; line-height:1.4; }
+  #today-line:empty { display:none; }
+  #today-line em { font-style:normal; font-weight:800; color:var(--accent-text); margin-right:6px; }
+  #today-line span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  i.dot { display:inline-block; flex:none; width:10px; height:10px; margin-right:7px; border-radius:50%; font-style:normal; }
+  #cal { position:fixed; inset:0; z-index:80; display:grid; place-items:center; background:#000b; }
+  #cal[hidden] { display:none; }
+  #cal > div { width:min(1400px, 94vw); height:88vh; display:grid; grid-template-columns:1.1fr 1fr; grid-template-rows:auto minmax(0, 1fr);
+               gap:18px 30px; padding:26px 30px; background:var(--panel); border:1.5px solid var(--edge); border-radius:28px; }
+  #cal header { grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:10px 18px; }
+  #cal h3 { margin:0 auto 0 0; font:800 32px/1.1 var(--sans); }
+  #cal .who { display:flex; align-items:center; font-size:17px; font-weight:700; }
+  #cal button { padding:12px 20px; font:700 18px var(--sans); border:1.5px solid var(--edge); border-radius:16px; background:var(--raised); color:var(--fg); }
+  #cal .list { min-height:0; overflow:auto; scrollbar-width:none; }
+  #cal .dayhead { margin:18px 0 8px; font:800 14px/1.3 var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  #cal .dayhead:first-child { margin-top:0; }
+  #cal .dayhead.now { color:var(--accent-text); }
+  #cal .ev { display:flex; align-items:center; gap:12px; margin-bottom:8px; padding:12px 16px; border-radius:16px; background:var(--raised); }
+  #cal .ev .t { flex:none; min-width:100px; white-space:nowrap; font:700 16px var(--mono); color:var(--muted); }
+  #cal .ev b { display:block; font-size:19px; }
+  #cal .ev small { display:block; font-size:14px; color:var(--muted); }
+  #cal .none { margin:0; font-size:16px; color:var(--muted); }
+  #cal .month { display:flex; flex-direction:column; gap:10px; min-height:0; }
+  #cal .mhead { display:flex; align-items:center; gap:10px; }
+  #cal .mhead b { flex:1; text-align:center; font-size:22px; }
+  #cal .mhead button:disabled { opacity:.3; }
+  #cal .grid { flex:1; min-height:0; display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); grid-template-rows:auto repeat(6, minmax(0, 1fr)); gap:6px; }
+  #cal .grid > span { font-size:13px; font-weight:800; text-align:center; text-transform:uppercase; color:var(--muted); }
+  #cal .grid button { display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; min-height:0; padding:6px 8px; font-size:16px; border-radius:12px; }
+  #cal .grid button.other { opacity:.35; }
+  #cal .grid button.now { border-color:var(--accent); }
+  #cal .grid button.picked { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  #cal .grid .dots { display:flex; flex-wrap:wrap; gap:3px; }
+  #cal .grid .dots i.dot { width:8px; height:8px; margin:0; }
+  #traffic { display:flex; flex-direction:column; gap:12px; }
+  .tile { background:var(--raised); border:1.5px solid var(--edge); border-radius:18px; padding:12px 16px; }
+  .tile b { display:block; font:800 22px/1.2 var(--sans); color:var(--fg); }
+  .tile span { font-size:15px; font-weight:600; color:var(--muted); white-space:pre-line; }
+  .rail .tile { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .rail .tile b { flex:none; font-size:26px; }
+  .rail .tile span { text-align:right; font-size:14px; }
+  .rail .tile .wx-icon { flex:none; width:58px; height:58px; margin:-4px 0; }
+  .hours .wx-icon { width:44px; height:44px; }
+  .wx-tomorrow { display:flex; align-items:center; gap:8px; }
+  .wx-tomorrow .wx-icon { width:44px; height:44px; }
+  .rail nav { display:flex; flex-direction:column; gap:10px; margin:6px 0; }
+  .rail nav button, .theme-btn { padding:15px 18px; font-weight:700; font-size:18px; text-align:left; border:1.5px solid var(--edge);
+                                 border-radius:18px; background:var(--raised); color:var(--fg); }
+  .rail nav button.go { border-color:var(--accent); background:var(--accent); color:var(--on-accent); }
+  .rail nav button:active, .theme-btn:active, .quick button:active, #news:active { background:var(--accent); color:var(--on-accent); }
+  .qr { display:flex; align-items:center; gap:12px; margin-top:auto; }
+  .qr img { flex:none; width:84px; height:84px; padding:6px; border-radius:14px; background:var(--qr); }
+  .qr p { margin:0; font-size:13px; line-height:1.35; color:var(--muted); }
+  .qr b { color:var(--fg); }
+  #settings { position:relative; }
+  #settings .theme-btn { width:100%; padding:11px 18px; font-size:16px; white-space:nowrap; }
+  #sound-btn { width:100%; margin-top:8px; padding:11px 18px; font-size:16px; white-space:nowrap; text-align:center; }
+  .settings-menu { position:absolute; left:0; right:0; bottom:calc(100% + 10px); display:flex; flex-direction:column; gap:10px; z-index:5; }
+  .settings-menu[hidden] { display:none; }
+  .settings-menu .theme-btn { background:var(--bg); }   /* solid, so the rail behind doesn't show through */
+  .rail:has(.settings-menu:not([hidden])) .qr { visibility:hidden; }   /* the open menu sits where the QR code is */
+  main { display:flex; flex-direction:column; gap:20px; min-width:0; min-height:0; }
+  .row { display:grid; grid-template-columns:5fr 7fr; gap:20px; min-height:0; }
+  .row.grow { flex:1; grid-template-columns:7fr 5fr; grid-template-rows:minmax(0, 1fr); }
+  #pane-shop[hidden], #pane-wish[hidden] { display:none; }   /* the shopping list and the wish list take turns in one panel */
+  h2 { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin:0 0 10px;
+       font:800 14px/1.3 var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .badge { margin-right:auto; padding:3px 12px; border-radius:999px; letter-spacing:0; text-transform:none;
+           background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--accent-text); }
+  .none { display:none; margin:0; font-size:16px; color:var(--muted); }
+  #info:empty + .none { display:block; }
+  .row:not(.grow) { grid-template-columns:1fr auto; }   /* the timers panel is only as wide as its buttons and timers: the pets get the rest */
+  .row:has(#timers:empty) h2 { margin:0; }
+  .row:has(#timers:empty) .panel:last-child { justify-content:center; }
+  #cats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; }
+  .panel[hidden] { display:none; }
+  .row.solo, .row.solo:has(#timers:empty) { grid-template-columns:1fr; }   /* no pets: the timers have the row */
+  #baby { display:flex; flex-direction:column; gap:12px; }
+  .tile.later { opacity:.7; }
+  .quick { display:flex; gap:8px; }
+  .quick button { padding:9px 16px; font-weight:700; font-size:16px; border:0; border-radius:12px;
+                                      background:var(--raised); color:var(--fg); }
+  .panel #timers { flex-direction:column; flex-wrap:nowrap; gap:8px; max-height:180px; overflow:auto; scrollbar-width:none; }   /* one per line: three fit */
+  .panel #timers .timer { padding-top:6px; padding-bottom:6px; }
+  .timer { justify-content:space-between; }
+  .panel .shopping, #info { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+  #pane-shop, #pane-wish { display:flex; flex-direction:column; flex:1; min-height:0; }   /* so the lists scroll inside the panel */
+  #info { display:flex; flex-direction:column; gap:10px; }
+  #info:empty { display:none; }
+  #news { flex:none; padding:12px 22px; border:1.5px solid var(--edge); border-radius:18px; background:var(--panel);
+          font-size:19px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #news::before { content:attr(data-name); margin-right:16px; color:var(--accent-text); font-weight:800; }
+  #news[hidden] { display:none; }
+  /* public holidays: a banner tile with art, and snow or fireworks on Christmas and New Year */
+  .rail .tile.holiday, .rail .tile.baby { display:grid; grid-template-columns:auto 1fr; column-gap:14px; }
+  .tile.holiday > :first-child, .tile.baby > :first-child { grid-row:span 2; }
+  .rail .tile.holiday span, .rail .tile.baby span { text-align:left; }
+  .tile.holiday { border-color:var(--accent); }
+  .tile.baby i { font:normal 44px/1 sans-serif; }
+  .tile.holiday svg { flex:none; width:52px; height:52px; }
+  /* the baby's animal of the week, wandering the screen; taps go through it */
+  #pet { position:fixed; left:0; top:0; z-index:60; pointer-events:none; font:normal 56px/1 sans-serif; transition:transform linear; }
+  #pet[hidden] { display:none; }
+  #pet span, #pet i { display:block; font-style:normal; }
+  @keyframes walk { 50% { transform:translateY(-5px) rotate(4deg); } }
+  @keyframes hop { 50% { transform:translateY(-30px); } }
+  @keyframes flap { 50% { transform:translateY(-14px) rotate(-8deg); } }
+  @keyframes waddle { 25% { transform:rotate(-12deg); } 75% { transform:rotate(12deg); } }
+  @keyframes roll { to { transform:rotate(-360deg); } }
+  #fx { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+  .flake { position:absolute; top:-12px; width:8px; height:8px; border-radius:50%; background:#fff; opacity:.8;
+           box-shadow:0 0 4px #0003; animation:fall linear infinite; }
+  @keyframes fall { to { transform:translate(40px, 105vh); } }
+  .burst { position:absolute; width:120px; height:120px; animation:burst 2.4s ease-out infinite; opacity:0; }
+  @keyframes burst { 0% { transform:scale(.1); opacity:1; } 70% { opacity:1; } 100% { transform:scale(1.4); opacity:0; } }
+  /* a card's details, tapped open; tap anywhere to close */
+  /* new notes: shown big in the middle, stacked when there are several; each stays until tapped, then flies into
+     the Notes panel */
+  #newnote { position:fixed; inset:0; z-index:85; display:grid; place-items:center; background:#000a; }
+  #newnote[hidden] { display:none; }
+  #newnote .stack { display:grid; }
+  #newnote .card { position:relative; z-index:1; grid-area:1 / 1; min-width:520px; max-width:70vw; padding:32px 40px; text-align:center; border-radius:32px;
+                   background:var(--panel); border:3px solid var(--alert); }
+  #newnote .back { background:color-mix(in srgb, var(--panel) 85%, var(--alert)); }
+  #newnote .back > * { visibility:hidden; }   /* the ones waiting are blank paper peeking out; only the front is read */
+  #newnote .front { z-index:3; box-shadow:0 0 0 0 var(--alert);   /* tilted cards are painted above flat ones, so say which is on top */
+                    animation:note-glow 1.6s ease-in-out infinite; }
+  #newnote .front.pop { animation:note-in .6s cubic-bezier(.2, 1.4, .4, 1), note-glow 1.6s ease-in-out .6s infinite; }
+  #newnote small { display:block; font:800 16px/1.3 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--alert); }
+  #newnote b { display:block; margin:14px 0 10px; font:800 52px/1.15 var(--sans); }
+  #newnote span { font-size:20px; font-weight:600; color:var(--muted); }
+  #newnote p { margin:22px 0 0; font-size:18px; font-weight:700; color:var(--accent-text); }
+  @keyframes note-in { from { transform:scale(.3) rotate(-4deg); opacity:0; } }
+  @keyframes note-glow { 50% { box-shadow:0 0 0 14px color-mix(in srgb, var(--alert) 25%, transparent); } }
+  #pop { position:fixed; inset:0; z-index:80; display:grid; place-items:center; background:#000b; }
+  #pop[hidden] { display:none; }
+  #pop > div { background:var(--panel); border:1.5px solid var(--edge); border-radius:28px; padding:28px 34px;
+               min-width:460px; max-width:82vw; max-height:82vh; overflow:auto; }
+  #pop h3 { margin:0 0 14px; font:800 32px/1.15 var(--sans); }
+  #pop p { margin:10px 0; }
+  #pop ul { margin:8px 0; padding-left:24px; }
+  #pop .hint { margin:18px 0 0; font-size:16px; color:var(--muted); }
+  #pop .big { font-size:96px; line-height:1; }
+  #pop .routemap { width:min(760px, 74vw); height:46vh; margin-top:14px; border-radius:18px; }
+  .hours { display:flex; gap:10px; }
+  .hours div { flex:none; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:76px; padding:10px 6px;
+               border:1.5px solid var(--edge); border-radius:14px; background:var(--raised); font-size:16px; color:var(--muted); }
+  .hours b { font:700 28px/1.1 var(--mono); color:var(--fg); }
+  /* the household's live news channel in a corner, like picture-in-picture */
+  #live { position:fixed; right:32px; bottom:100px; z-index:70; width:520px; aspect-ratio:16/9; border-radius:18px;
+          overflow:hidden; background:#000; box-shadow:0 8px 30px #0007; }
+  #live[hidden] { display:none; }  #live iframe { width:100%; height:100%; border:0; }
+  #live button { position:absolute; top:8px; right:8px; width:48px; height:48px; border:0; border-radius:50%;
+                 background:#000b; color:#fff; font:700 28px/1 var(--sans); }
+</style>
+</head>
+<body>
+  <div id="fx" aria-hidden="true"></div>
+  <div id="pet" aria-hidden="true" hidden><span><i></i></span></div>
+  <aside class="rail">
+    <div id="clock" onclick="openCalendar()"><div id="time"></div><div id="date"></div><div id="today-line"></div></div>
+    <div id="weather"></div>
+    <div id="holiday"></div>
+    <div id="traffic"></div>
+    <nav>
+      <button class="go" onclick="location.href='/recipes'">Our recipes</button>
+    </nav>
+    <div id="baby"></div>
+    <div class="qr">
+      <img src="/qr.svg" alt="QR code to send a link">
+      <p>Scan or tap the sticker to send a link<br><b>{{ addr.name }}</b><br>{{ addr.ip }}</p>
+    </div>
+    <div id="settings">
+      <div class="settings-menu" hidden><button class="theme-btn" id="lang-btn" onclick="toggleLang()"></button>
+        <button class="theme-btn" id="theme-btn" onclick="cycleTheme()"></button>
+        <button class="theme-btn" onclick="location.href='/howto'">How to</button></div>
+      <button class="theme-btn" onclick="this.previousElementSibling.hidden ^= 1">⚙ Settings</button></div>
+    <button id="sound-btn" class="theme-btn" onclick="toggleSound()" hidden></button>
+  </aside>
+  <main>
+    <div class="row">
+      <section class="panel" id="pets" hidden>
+        <h2 data-mt></h2>
+        <div id="cats"></div>
+      </section>
+      <section class="panel">
+        <h2>Timers <span class="quick">{% for m in [5, 10, 15, 30] %}<button onclick="startTimer({{ m }})">{{ m }}m</button>{% endfor %}</span></h2>
+        {% set sound = true %}{% include "_timers.html" %}
+      </section>
+    </div>
+    <div class="row grow">
+      <section class="panel">
+        <div id="pane-shop">{% set list_title = 'Shopping list' %}{% include "_list.html" %}</div>
+        <div id="pane-wish" hidden>{% set wish_title = 'Wish list' %}{% include "_wishes.html" %}</div>
+      </section>
+      <section class="panel">
+        <h2>Notes</h2>
+        <div id="info"></div>
+        <p class="none">All done</p>
+      </section>
+    </div>
+    <div id="news" hidden data-mt></div>
+  </main>
+  <div id="newnote" hidden aria-live="polite" onclick="noteLanded()"><div class="stack"></div></div>
+  <div id="cal" hidden onclick="if (event.target === this) closeCalendar()"><div></div></div>
+  <div id="pop" hidden onclick="this.hidden = true"><div><h3></h3><div class="body"></div><p class="hint">Tap anywhere to close</p></div></div>
+  <div id="live" hidden><iframe allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    <button onclick="closeLive()" aria-label="Close live news">×</button></div>
+<script>
+  function swapLists() {   // the star and list buttons: show the wish list, or the shopping list again
+    const showWish = document.getElementById('pane-wish').hidden;
+    document.getElementById('pane-wish').hidden = !showWish;
+    document.getElementById('pane-shop').hidden = showWish;
+  }
+  function tick() {
+    const d = new Date();
+    document.getElementById('time').textContent = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+    document.getElementById('date').textContent = d.toLocaleDateString(LOCALE, {weekday: 'long', day: 'numeric', month: 'long'});
+    applyTheme();
+  }
+  tick(); setInterval(tick, 10000);
+  // weather pictures, drawn here so they need no files or internet. sky is the app's WEATHER_SKY wording.
+  function weatherIcon(sky, night) {
+    sky = sky || '';
+    const kind = /storm/.test(sky) ? 'storm' : /shower/.test(sky) ? 'showers' : /drizzle/.test(sky) ? 'drizzle'
+      : /heavy rain/.test(sky) ? 'pour' : /rain/.test(sky) ? 'rain' : /fog/.test(sky) ? 'fog'
+      : /partly/.test(sky) ? 'partly' : /overcast|cloudy/.test(sky) ? 'cloud' : /clear/.test(sky) ? 'clear' : '';
+    if (!kind) return '';
+    const sun = '<circle cx="32" cy="32" r="12" fill="#f6b40e"/><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"' +
+      ' stroke="#f6b40e" stroke-width="4.5" stroke-linecap="round"/>';
+    const moon = '<path d="M39 12a21 21 0 1 0 13 33 17 17 0 0 1-13-33z" fill="#8c96dc"/>';
+    const sky_ = night ? moon : sun;
+    const cloud = (fill, move) => `<path transform="${move || ''}" d="M19 47a11 11 0 0 1-1-22 15 15 0 0 1 28-3 12.5 12.5 0 0 1 1 25z" fill="${fill}"/>`;
+    const peek = `<g transform="translate(23 -3) scale(.66)">${sky_}</g>`;   // the sun or moon behind a cloud
+    const drops = (xs, len) => `<path d="${xs.map(x => `M${x} 49l-3 ${len}`).join('')}" stroke="#2f95e0" stroke-width="4" stroke-linecap="round"/>`;
+    const art = {
+      clear: sky_,
+      partly: peek + cloud('#a9b6c6', 'translate(-4 7)'),
+      cloud: cloud('#c3ccd8', 'translate(13 -6) scale(.8)') + cloud('#94a3b6', 'translate(-3 8)'),
+      fog: cloud('#a9b6c6', 'translate(0 -7)') + '<path d="M13 48h38M19 57h32" stroke="#94a3b6" stroke-width="4.5" stroke-linecap="round"/>',
+      drizzle: cloud('#a9b6c6', 'translate(0 -3)') + drops([25, 39], 4),
+      rain: cloud('#94a3b6', 'translate(0 -4)') + drops([23, 34, 45], 9),
+      pour: cloud('#6f8098', 'translate(0 -5)') + drops([19, 28, 37, 46], 12),
+      showers: peek + cloud('#94a3b6', 'translate(-4 2)') + drops([22, 34], 8),
+      storm: cloud('#6f8098', 'translate(0 -6)') + '<path d="M35 38l-12 15h8l-4 11 15-17h-9l6-9z" fill="#f6b40e"/>',
+    }[kind];
+    return `<svg class="wx-icon" viewBox="0 0 64 64" aria-hidden="true">${art}</svg>`;
+  }
+
+  function tile(big, small) {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    const b = document.createElement('b');
+    b.textContent = big;
+    const s = document.createElement('span');
+    s.textContent = small;
+    el.append(b, s);
+    return el;
+  }
+  // ---------- the household calendar: each person's calendar in Home Assistant, a colour each ----------
+  const CAL_COLOURS = ['#10b981', '#38bdf8', '#f59e0b', '#f472b6', '#a78bfa', '#fb7185', '#facc15', '#2dd4bf'];
+  async function toggleSound() {   // one tap: the sound moves between the screen and the Bluetooth speaker
+    await post('/api/sound/toggle');
+    info();
+  }
+  let calInfo = {}, calData = null, calPicked = null, calMonth = null, calCloseTimer;
+  const calColour = id => CAL_COLOURS[Math.max(0, [...(calInfo.calendars || [])].sort().indexOf(id)) % CAL_COLOURS.length];
+  const midnight = (d, add = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + add);
+  const clockTime = t => t.toLocaleTimeString(LOCALE, {hour: 'numeric', minute: '2-digit', hour12: lang !== 'es'}).replace(/\s/g, '').toLowerCase();
+  function h(tag, props, ...kids) {   // a small element builder: text goes in as textContent, never as HTML
+    const {dataset, ...rest} = props || {};   // dataset can't be assigned whole, only key by key
+    const e = Object.assign(document.createElement(tag), rest);
+    Object.assign(e.dataset, dataset || {});
+    e.append(...kids.filter(k => k != null && k !== ''));
+    return e;
+  }
+  const dot = id => h('i', {className: 'dot', style: `background:${calColour(id)}`});
+  function onDay(e, d) {   // d is a local midnight; all-day events end the day before their "end", as HA sends them
+    const next = midnight(d, 1);
+    if (e.all_day) { const s = day(e.start), en = day(e.end); return s <= d && d < (en > s ? en : midnight(s, 1)); }
+    const s = new Date(e.start), en = new Date(e.end);
+    return s < next && (en > d || s >= d);
+  }
+  const byTime = (a, b) => (b.all_day - a.all_day) || (a.start < b.start ? -1 : 1);
+
+  function drawTodayLine() {   // under the date: what's on today; after 6pm, tomorrow's first thing too
+    const line = document.getElementById('today-line'), now = new Date();
+    const soon = (calInfo.soon || []).filter(e => e.all_day || new Date(e.end) > now);
+    const today = soon.filter(e => e.when === 'today'), tomorrow = soon.filter(e => e.when === 'tomorrow');
+    const item = e => h('span', {}, dot(e.cal), e.all_day ? '' : clockTime(new Date(e.start)) + ' ', h('b', {textContent: e.summary, dataset: {mt: ''}}));
+    const rows = [];
+    if (today.length) rows.push(h('em', {textContent: 'Today'}), ...today.slice(0, 2).map(item));
+    if (today.length > 2) rows.push(h('span', {textContent: `+${today.length - 2} more`}));
+    if (now.getHours() >= 18 && tomorrow.length) rows.push(h('em', {textContent: 'Tomorrow'}), item(tomorrow[0]));
+    line.replaceChildren(...rows);
+    document.getElementById('clock').style.cursor = calInfo.ha ? 'pointer' : '';
+  }
+
+  async function loadCalendar(fresh) {
+    try { calData = await (await fetch('/api/calendar' + (fresh ? '?fresh=1' : ''))).json(); } catch (e) {}
+    if (!document.getElementById('cal').hidden) drawCalendar();
+  }
+  function openCalendar() {
+    if (!calInfo.ha) return;   // no Home Assistant: no calendar, the clock is just a clock
+    calPicked = midnight(new Date());
+    calMonth = new Date(calPicked.getFullYear(), calPicked.getMonth(), 1);
+    document.getElementById('cal').hidden = false;
+    drawCalendar();
+    loadCalendar(true);   // asks HA for a fresh copy too...
+    setTimeout(() => loadCalendar(false), 5000);   // ...which arrives a few seconds later
+    stayOpen();
+  }
+  function closeCalendar() { document.getElementById('cal').hidden = true; clearTimeout(calCloseTimer); }
+  function stayOpen() { clearTimeout(calCloseTimer); calCloseTimer = setTimeout(closeCalendar, 120000); }   // left open: closes after 2 minutes
+
+  function drawCalendar() {
+    const cals = [...((calData && calData.calendars) || [])].sort((a, b) => a.id < b.id ? -1 : 1);
+    const events = cals.flatMap(c => c.events.map(e => ({...e, cal: c.id, who: c.name})));
+    const today = midnight(new Date());
+    const dayName = d => +d === +today ? 'Today' : +d === +midnight(today, 1) ? 'Tomorrow'
+      : d.toLocaleDateString(LOCALE, {weekday: 'long', day: 'numeric', month: 'long'});
+    // the list: two weeks from the day picked in the month
+    const list = h('div', {className: 'list'});
+    for (let n = 0; n < 14; n++) {
+      const d = midnight(calPicked, n), on = events.filter(e => onDay(e, d)).sort(byTime);
+      if (!on.length && n) continue;
+      list.append(h('div', {className: 'dayhead' + (+d === +today ? ' now' : ''), textContent: dayName(d)}));
+      if (!on.length) list.append(h('p', {className: 'none', textContent: 'Nothing on'}));
+      for (const e of on) list.append(h('div', {className: 'ev'}, dot(e.cal),
+        h('span', {className: 't', textContent: e.all_day ? 'All day' : clockTime(new Date(e.start))}),
+        h('div', {}, h('b', {textContent: e.summary, dataset: {mt: ''}}), h('small', {textContent: [e.who, e.location].filter(Boolean).join(' · ')}))));
+    }
+    if (!cals.length) list.append(h('p', {className: 'none', textContent: 'No calendars yet. Add a Local Calendar for each person in Home Assistant.'}));
+    // the month: Monday first, six weeks; a dot per person with something on
+    const first = new Date(calMonth), start = midnight(first, -((first.getDay() + 6) % 7));
+    const grid = h('div', {className: 'grid'}, ...[...Array(7)].map((_, i) =>
+      h('span', {textContent: midnight(start, i).toLocaleDateString(LOCALE, {weekday: 'short'})})));
+    for (let n = 0; n < 42; n++) {
+      const d = midnight(start, n), who = [...new Set(events.filter(e => onDay(e, d)).map(e => e.cal))];
+      grid.append(h('button', {type: 'button', onclick: () => { calPicked = d; drawCalendar(); },
+        className: [d.getMonth() !== first.getMonth() && 'other', +d === +today && 'now', +d === +calPicked && 'picked'].filter(Boolean).join(' ')},
+        String(d.getDate()), h('span', {className: 'dots'}, ...who.slice(0, 6).map(dot))));
+    }
+    const step = n => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1); drawCalendar(); };
+    const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    document.querySelector('#cal > div').replaceChildren(
+      h('header', {}, h('h3', {textContent: 'Calendar'}),
+        ...cals.map(c => h('span', {className: 'who'}, dot(c.id), h('span', {textContent: c.name}))),
+        h('button', {type: 'button', textContent: '✕ Close', onclick: closeCalendar})),
+      list,
+      h('div', {className: 'month'},
+        h('div', {className: 'mhead'},
+          h('button', {type: 'button', textContent: '‹', disabled: +calMonth <= +thisMonth, onclick: () => step(-1)}),
+          h('b', {textContent: calMonth.toLocaleDateString(LOCALE, {month: 'long', year: 'numeric'})}),
+          h('button', {type: 'button', textContent: '›', disabled: calMonth.getMonth() === (thisMonth.getMonth() + 2) % 12, onclick: () => step(1)})),
+        grid));
+    stayOpen();
+  }
+
+  let infoAsked = 0, infoShown = 0;
+  let petBaby = '';   // due date of the baby whose animal walks; tapping a baby tile picks it, the first baby until then
+  async function info() {
+    const ask = ++infoAsked;
+    try {
+      const d = await (await fetch('/api/info' + location.search)).json();  // /home?date=2026-12-25 previews a day
+      if (ask < infoShown) return;   // a newer answer already came back: an older one would undo it (e.g. a new note's show)
+      infoShown = ask;
+      showHoliday(d.holiday || {});
+      const ahead = d.holiday && d.holiday.ahead;
+      const w = d.weather, box = document.getElementById('info');
+      const sky = w && [[/storm/, 'storm'], [/rain|drizzle|shower/, 'rain'], [/fog/, 'fog'], [/cloud|overcast/, 'cloud'],
+                        [/clear/, 'sun']].find(([re]) => re.test(w.sky));
+      document.getElementById('weather').replaceChildren(...(w ? [tile(`${w.temp}°`,
+        [w.sky, `${w.high}°/${w.low}°`, w.rain ? `${w.rain}% rain` : ''].filter(Boolean).join('\n'))] : []));
+      const wtile = document.querySelector('#weather .tile');
+      if (wtile && sky) wtile.classList.add('wx-' + sky[1]);
+      if (wtile) wtile.insertAdjacentHTML('afterbegin', weatherIcon(w.sky, w.night));
+      if (wtile) wtile.onclick = () => pop('Weather', `<div class="hours">${(w.hours || []).map(h =>
+          `<div><span>${h.time}</span>${weatherIcon(h.sky, h.night)}<b>${h.temp}°</b><span>${esc(h.sky)}</span><span>${h.rain ? h.rain + '% rain' : '&nbsp;'}</span></div>`).join('')}</div>`
+        + (w.tomorrow ? `<p class="wx-tomorrow">${weatherIcon(w.tomorrow.sky)}<b>Tomorrow</b> · ${esc(w.tomorrow.sky)} · ${w.tomorrow.high}°/${w.tomorrow.low}°${w.tomorrow.rain ? ` · ${w.tomorrow.rain}% rain` : ''}</p>` : ''));
+      box.replaceChildren();
+      const drives = document.getElementById('traffic');
+      drives.replaceChildren();
+      for (const t of d.traffic || []) {
+        const slow = t.usual && t.minutes > t.usual + 5;  // more than 5 minutes over the usual time
+        const fast = t.usual && t.minutes < t.usual - 5;  // more than 5 minutes under it
+        const trip = tile(`${t.minutes} min`, [t.name, t.alert, slow || fast ? `usually ${t.usual} min` : '',
+                                               t.delay ? `+${t.delay} traffic` : ''].filter(Boolean).join(' · '));
+        if (t.alert) trip.classList.add('alert');
+        else if (slow) trip.classList.add('slow');
+        else if (fast) trip.classList.add('fast');
+        const hold = t.incidents || [];
+        trip.onclick = () => pop(`${t.name} · ${t.minutes} min`,
+          (t.waze ? `<p>Time from Waze${t.via ? `, via ${esc(t.via)}` : ''} · map and hold-ups from TomTom</p>` : '')
+          + `<p>${t.usual ? `Usually ${t.usual} min at this time` : ''}${t.delay ? ` · traffic adds ${t.delay} min` : ''}</p>`
+          + (hold.length ? `<ul>${hold.map(i => `<li>${esc(i.kind)}${i.delay ? ` · +${i.delay} min` : ''}${i.major ? ' · major' : ''}</li>`).join('')}</ul>`
+                         : '<p>No crashes or hold-ups on the way.</p>')
+          + (t.path && t.path.length && window.L ? '<div class="routemap"></div>' : ''));
+        if (t.path && t.path.length && window.L) trip.addEventListener('click', () => routeMap(t.path));
+        drives.append(trip);
+      }
+      const now = new Date();
+      // the household's pets: every job, always: done, due now (tap it), or due later today
+      const pets = d.pets || [], petPanel = document.getElementById('pets');
+      petPanel.hidden = !pets.length;
+      petPanel.parentNode.classList.toggle('solo', !pets.length);
+      petPanel.querySelector('h2').textContent = pets.map(p => p.name).join(' · ');
+      document.getElementById('cats').replaceChildren(...pets.flatMap(p => p.jobs.map(j => {
+        const fed = j.verb === 'fed', due = now.getHours() >= j.due_hour;
+        const overdue = !fed && due && j.since >= 2;  // not done yesterday either
+        const t = tile(pets.length > 1 ? `${p.name}: ${j.name}` : j.name,   // with two pets, say whose job it is
+          j.done ? `${j.verb[0].toUpperCase() + j.verb.slice(1)} · ${j.done}`
+          : overdue ? `Not done for ${j.since} days` : due ? `tap when ${fed ? 'fed' : 'done'}`
+          : `Due ${j.due_hour % 12 || 12}${j.due_hour < 12 ? 'am' : 'pm'}`);
+        t.querySelector('b').dataset.mt = '';  // names are typed in Settings
+        t.classList.add(j.done ? 'ok' : overdue ? 'overdue' : due ? 'alert' : 'later');
+        if (!j.done) t.onclick = async () => { await post(`/api/cats/${j.id}/done`); info(); };
+        return t;
+      })));
+      if (d.bins && (d.bins.names || []).length && now.getDay() === d.bins.night && now.getHours() >= (d.bins.from_hour ?? 15)) {
+        const bins = tile(binName(now, d.bins), 'Bins out tonight');
+        bins.querySelector('b').dataset.mt = '';
+        bins.classList.add('alert');
+        box.append(bins);
+      }
+      // the household's kids: a baby on the way gets the weeks tile, a kid gets a tile in the week before their birthday
+      const babyBox = document.getElementById('baby');
+      babyBox.replaceChildren();
+      let wanderer = null;
+      for (const k of d.kids || []) {
+        const turns = k.born && birthdaySoon(now, day(k.born));
+        if (turns) {
+          const t = tile(k.name ? `${k.name} turns ${turns[1]}` : `Turning ${turns[1]}`,
+                         !turns[0] ? 'Birthday today!' : turns[0] === 1 ? 'Birthday tomorrow' : `Birthday in ${turns[0]} days`);
+          t.classList.add('baby');
+          t.insertAdjacentHTML('afterbegin', '<i>🎂</i>');
+          babyBox.append(t);
+        }
+        const baby = k.due && babyNow(now, day(k.due));
+        if (!baby) continue;
+        if (!wanderer || k.due === petBaby) wanderer = baby.pic;
+        const t = tile(baby.title, baby.text);
+        t.classList.add('baby');
+        t.insertAdjacentHTML('afterbegin', `<i>${baby.pic}</i>`);
+        t.onclick = () => (petBaby = k.due, showPet(baby.pic), pop(`${baby.title}${baby.days ? ` and ${baby.days} day${baby.days > 1 ? 's' : ''}` : ''}`,
+          `<p class="big">${baby.pic}</p><p>${esc(baby.text)}</p>`
+          + (baby.size ? `<p>About ${baby.size[0]} cm long and ${baby.size[1] < 1000 ? baby.size[1] + ' g' : baby.size[1] / 1000 + ' kg'}</p><p>${esc(baby.size[2])}</p>` : '')
+          + `<p>Due ${baby.due.toLocaleDateString(LOCALE, {weekday: 'long', day: 'numeric', month: 'long'})}${baby.left > 0 ? ` · ${baby.left} days to go` : ''}</p>`
+          + '<p class="hint">Sizes are a rough guide</p>'));
+        babyBox.append(t);
+      }
+      showPet(wanderer);
+      const today = now.toLocaleDateString('en-CA');  // YYYY-MM-DD, local time
+      if (d.setup) {   // a new kitchen: nothing about the home is set yet
+        const t = tile('Set up this kitchen', 'Scan the QR code with a phone, then tap Settings');
+        t.classList.add('alert');
+        box.append(t);
+      }
+      queueNewNotes(d.notes || []);
+      for (const n of d.notes || []) {
+        const late = Math.round((new Date(today) - new Date(n.date || today)) / 864e5);  // days past its due day
+        const note = tile(n.text, `${n.by} · ${!late ? 'due today' : late === 1 ? 'overdue since yesterday' : `overdue ${late} days`} · tap when done`);
+        note.classList.add(late ? 'overdue' : 'alert');  // like the litter tile
+        note.querySelector('b').dataset.mt = '';  // free text, for the Spanish mode's translator
+        note.onclick = async () => { await post(`/api/notes/${n.id}/done`); info(); };
+        note.dataset.note = n.id;
+        if (noteQueue.some(q => q.id === n.id)) note.style.visibility = 'hidden';   // kept back until it has been shown big
+        box.append(note);
+      }
+      if (ahead) box.append(tile(ahead.day, `${ahead.name}${ahead.long ? ' · long weekend' : ''}\n${ahead.shops}`));
+      showNextNote();
+      const sb = document.getElementById('sound-btn');   // only when the speakers can be reached
+      sb.hidden = !(d.sound && d.sound.bluetooth);   // the button is only for a connected Bluetooth speaker
+      if (d.sound) sb.textContent = d.sound.output === 'bluetooth' ? '🔊 Back to the screen' : '🔈 Move sound to Bluetooth';
+      calInfo = d.calendar || {};
+      drawTodayLine();
+      if (!document.getElementById('cal').hidden) loadCalendar(false);
+      newsroom = d.newsroom || {};
+      document.getElementById('news').dataset.name = newsroom.name || '';
+      news = d.news || []; showNews();
+    } catch (e) {}
+  }
+  const day = s => new Date(...s.split('-').map((n, i) => n - (i === 1)));   // "2026-10-22" as a local date
+  function binName(d, bins) {   // the bins take turns by week, counted from a night the first one went out
+    const n = bins.names.length, today = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const weeks = n > 1 && bins.start ? Math.round((today - day(bins.start)) / 6048e5) : 0;  // round, so daylight-saving hours don't matter
+    return bins.names[((weeks % n) + n) % n];
+  }
+  const ANIMAL = {17: ['🐤', 'a baby chick'], 18: ['🐹', 'a hamster'], 19: ['🐿️', 'a chipmunk'], 20: ['🦔', 'a hedgehog'], 21: ['🦦', 'a baby otter'],
+    22: ['🦜', 'a parrot'], 23: ['🐿️', 'a squirrel'], 24: ['🐇', 'a bunny'], 25: ['🦉', 'an owl'], 26: ['🐈', 'a kitten'],
+    27: ['🦨', 'a skunk'], 28: ['🐇', 'a rabbit'], 29: ['🦆', 'a duck'], 30: ['🐔', 'a chicken'], 31: ['🐈', 'a cat'],
+    32: ['🐒', 'a monkey'], 33: ['🦝', 'a raccoon'], 34: ['🦊', 'a fox'], 35: ['🐨', 'a koala'], 36: ['🐧', 'a penguin'],
+    37: ['🐕', 'a small dog'], 38: ['🐑', 'a lamb'], 39: ['🐐', 'a baby goat'], 40: ['🦘', 'a joey']};
+  // week: [length in cm, crown to heel; weight in g; what's happening]. Rough averages.
+  const BABY_SIZE = {17: [20, 140, 'A little fat is forming under the skin, and soft cartilage is turning into bone.'],
+    18: [22, 190, 'Ears are in place, so baby may start to hear your voice.'],
+    19: [24, 240, 'A waxy coating called vernix is forming to protect the skin.'],
+    20: [25.6, 300, 'Halfway there! Kicks may start to feel stronger.'],
+    21: [26.7, 360, 'Baby swallows a little fluid, practising for digestion.'],
+    22: [27.8, 430, 'Eyebrows and eyelids have formed.'],
+    23: [28.9, 500, 'Baby can feel movement, like you walking or dancing.'],
+    24: [30, 600, 'The lungs are growing the branches they will breathe with.'],
+    25: [34.6, 660, 'Hair is growing and getting its colour.'],
+    26: [35.6, 760, 'The eyes are starting to open.'],
+    27: [36.6, 875, 'Baby now has regular times for sleeping and waking.'],
+    28: [37.6, 1000, 'Baby can blink, and may even dream.'],
+    29: [38.6, 1200, 'Bones are hardening.'],
+    30: [39.9, 1300, 'Baby is putting on fat to keep warm after birth.'],
+    31: [41.1, 1500, 'Baby can turn their head from side to side.'],
+    32: [42.4, 1700, 'Fingernails and toenails have grown in.'],
+    33: [43.7, 1900, 'The skull stays soft to make birth easier.'],
+    34: [45, 2100, 'The lungs are nearly ready.'],
+    35: [46.2, 2400, 'Most of the growing now is putting on weight.'],
+    36: [47.4, 2600, 'Baby may drop lower, getting ready for birth.'],
+    37: [48.6, 2900, 'Baby is practising breathing and sucking.'],
+    38: [49.8, 3100, 'Everything is ready for life outside.'],
+    39: [50.7, 3300, 'Full term: any day now.'],
+    40: [51.2, 3500, 'Due this week!']};
+  function birthdaySoon(d, born) {   // [days to go, the age they turn] if the next birthday is within a week, else null
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    let next = new Date(day.getFullYear(), born.getMonth(), born.getDate());
+    if (next < day) next = new Date(day.getFullYear() + 1, born.getMonth(), born.getDate());
+    const left = Math.round((next - day) / 864e5);
+    return left <= 7 ? [left, next.getFullYear() - born.getFullYear()] : null;
+  }
+  function babyNow(d, due) {   // due is week 40; a new week starts on the due date's weekday
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const week17 = new Date(due.getFullYear(), due.getMonth(), due.getDate() - 161);
+    const days = Math.round((day - week17) / 864e5);  // round, so daylight-saving hours don't matter
+    const week = 17 + Math.floor(days / 7);
+    const more = {days: days % 7, size: BABY_SIZE[week], due, left: Math.round((due - day) / 864e5)};
+    if (ANIMAL[week]) return {pic: ANIMAL[week][0], title: `${week} weeks`, text: `Size of ${ANIMAL[week][1]}`, ...more};
+    if (week > 40 && week <= 42) return {pic: '👶', title: `${week} weeks`, text: 'Any day now!', ...more};
+    return null;  // before 17 weeks or after 42: no tile
+  }
+  // how each animal gets about: pixels a second, its moving animation, what it does when it stops, and whether it keeps to the sky
+  const GAIT = {scurry: {speed: 320, move: 'walk .22s'}, prowl: {speed: 110, move: 'walk .5s'}, hop: {speed: 170, move: 'hop .5s'},
+    waddle: {speed: 70, move: 'waddle .6s'}, fly: {speed: 260, move: 'flap .7s', sky: true}, play: {speed: 150, move: 'walk .4s', rest: 'roll 1.4s 2'}};
+  const PET_GAIT = {'🐤': 'waddle', '🐹': 'scurry', '🐿️': 'scurry', '🦔': 'scurry', '🦝': 'scurry', '🦜': 'fly', '🦉': 'fly', '🐇': 'hop', '🐒': 'hop',
+    '🐑': 'hop', '🐐': 'hop', '🦘': 'hop', '🦆': 'waddle', '🐔': 'waddle', '🐨': 'waddle', '🐧': 'waddle', '👶': 'waddle', '🦦': 'play'};  // the rest prowl
+  let petTimer, petAt = [0, 0];
+  function showPet(pic) {
+    const el = document.getElementById('pet');
+    el.hidden = !pic;
+    el.dataset.pic = el.querySelector('i').textContent = pic || '';
+    if (pic && !petTimer) petStep();
+  }
+  const PERCHES = '.tile, .timer, .panel h2, .shopping li:not(.aisle), .rail nav button, #news';
+  function petStep(on) {   // go and stand on a card (mostly) or just somewhere, stop a while, go somewhere else
+    const el = document.getElementById('pet'), g = GAIT[PET_GAIT[el.dataset.pic] || 'prowl'];
+    const spots = [...document.querySelectorAll(PERCHES)].filter(e => e.getClientRects().length);
+    on = on || (Math.random() < .75 && spots[Math.floor(Math.random() * spots.length)]);
+    const r = on && on.getBoundingClientRect();
+    const to = on ? [r.left + Math.random() * Math.max(0, r.width - 60), Math.max(0, r.top - 48)]   // feet on its top edge
+                  : [Math.random() * (innerWidth - 80), Math.random() * (innerHeight - 80) * (g.sky ? .4 : 1)];
+    const secs = Math.hypot(to[0] - petAt[0], to[1] - petAt[1]) / g.speed;
+    el.querySelector('span').style.transform = to[0] > petAt[0] ? 'scaleX(-1)' : '';   // the pictures face left
+    el.querySelector('i').style.animation = g.move + ' infinite';
+    el.style.transitionDuration = secs + 's';
+    el.style.transform = `translate(${to[0]}px, ${to[1]}px)`;
+    petAt = to;
+    petTimer = setTimeout(() => {
+      el.querySelector('i').style.animation = g.rest || 'none';
+      if (on) on.animate([{}, {transform: 'translateY(5px) rotate(-.7deg)'}, {}], 400);   // the card dips as it lands
+      petTimer = setTimeout(petStep, 4000 + Math.random() * 12000);
+    }, secs * 1000);
+  }
+  document.addEventListener('click', e => {   // tap something and it comes over to look
+    const on = e.target.closest && e.target.closest(PERCHES);
+    if (!on || document.getElementById('pet').hidden) return;
+    clearTimeout(petTimer);
+    petStep(on);
+  });
+  const ART = {
+    christmas: `<svg viewBox="0 0 100 100"><path d="M50 8 L74 44 H62 L82 72 H18 L38 44 H26 Z" fill="#2f8f4e"/>
+      <rect x="44" y="72" width="12" height="16" fill="#7a5230"/><path d="M50 2 l3 7 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1 Z" fill="#f2c14e"/>
+      <circle cx="42" cy="40" r="4" fill="#d64545"/><circle cx="58" cy="56" r="4" fill="#f2c14e"/><circle cx="36" cy="64" r="4" fill="#4a90d9"/>
+      <circle cx="64" cy="66" r="4" fill="#d64545"/></svg>`,
+    newyear: `<svg viewBox="0 0 100 100" stroke-width="4" stroke-linecap="round">
+      <g stroke="#f2c14e"><path d="M35 35 L35 12 M35 35 L55 25 M35 35 L57 42 M35 35 L40 58 M35 35 L18 52 M35 35 L12 30 M35 35 L22 15"/></g>
+      <g stroke="#e05a9a"><path d="M70 66 L70 48 M70 66 L86 58 M70 66 L88 72 M70 66 L74 86 M70 66 L54 80 M70 66 L54 58"/></g></svg>`,
+    easter: `<svg viewBox="0 0 100 100"><ellipse cx="36" cy="58" rx="20" ry="27" fill="#f6b8c8"/><path d="M17 52 Q36 44 55 52" stroke="#fff" stroke-width="5" fill="none"/>
+      <ellipse cx="66" cy="62" rx="18" ry="24" fill="#a8d5ba"/><path d="M49 66 Q66 58 83 66" stroke="#f2c14e" stroke-width="5" fill="none"/></svg>`,
+    anzac: `<svg viewBox="0 0 100 100"><path d="M50 58 Q48 80 52 96" stroke="#3c6e3c" stroke-width="4" fill="none"/>
+      <g fill="#c8102e"><circle cx="38" cy="38" r="17"/><circle cx="62" cy="38" r="17"/><circle cx="38" cy="58" r="15"/><circle cx="62" cy="58" r="15"/></g>
+      <circle cx="50" cy="48" r="8" fill="#1a1a1a"/></svg>`,
+    cup: `<svg viewBox="0 0 100 100" fill="#d4a72c"><path d="M28 14 H72 V36 Q72 60 50 62 Q28 60 28 36 Z"/>
+      <path d="M28 20 H14 Q12 42 30 44 M72 20 H86 Q88 42 70 44" stroke="#d4a72c" stroke-width="5" fill="none"/>
+      <rect x="45" y="62" width="10" height="16"/><rect x="32" y="78" width="36" height="9" rx="2"/></svg>`,
+    footy: `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="50" rx="40" ry="25" transform="rotate(-30 50 50)" fill="#b5462b"/>
+      <path d="M36 55 L64 39" stroke="#fff" stroke-width="3"/><path d="M42 46 l5 8 M49 42 l5 8 M56 38 l5 8" stroke="#fff" stroke-width="3"/></svg>`,
+    australia: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#1f3a8a"/>
+      <g fill="#fff"><circle cx="50" cy="22" r="5"/><circle cx="30" cy="48" r="5"/><circle cx="68" cy="42" r="5"/><circle cx="52" cy="78" r="6"/><circle cx="60" cy="58" r="3"/></g></svg>`,
+    king: `<svg viewBox="0 0 100 100"><path d="M14 74 L10 30 L32 50 L50 20 L68 50 L90 30 L86 74 Z" fill="#f2c14e"/>
+      <rect x="14" y="74" width="72" height="10" rx="2" fill="#d4a72c"/><g fill="#d64545"><circle cx="50" cy="60" r="6"/><circle cx="30" cy="64" r="4"/><circle cx="70" cy="64" r="4"/></g></svg>`,
+    halloween: `<svg viewBox="0 0 100 100"><path d="M48 22 Q50 10 60 8" stroke="#3c6e3c" stroke-width="6" fill="none"/>
+      <ellipse cx="50" cy="58" rx="40" ry="34" fill="#e8772e"/><g fill="#1a1a1a"><path d="M28 48 L40 48 L34 38 Z M60 48 L72 48 L66 38 Z"/>
+      <path d="M26 64 Q50 86 74 64 L66 68 L60 62 L50 70 L40 62 L34 68 Z"/></g></svg>`,
+    valentine: `<svg viewBox="0 0 100 100"><path d="M50 88 L14 50 A20 20 0 0 1 50 22 A20 20 0 0 1 86 50 Z" fill="#d64545"/>
+      <path d="M30 40 A10 10 0 0 1 42 32" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".7"/></svg>`,
+    mum: `<svg viewBox="0 0 100 100"><path d="M50 56 Q46 80 50 96" stroke="#3c6e3c" stroke-width="4" fill="none"/>
+      <g fill="#f6b8c8"><circle cx="50" cy="22" r="14"/><circle cx="72" cy="38" r="14"/><circle cx="64" cy="62" r="14"/>
+      <circle cx="36" cy="62" r="14"/><circle cx="28" cy="38" r="14"/></g><circle cx="50" cy="44" r="10" fill="#f2c14e"/></svg>`,
+    dad: `<svg viewBox="0 0 100 100"><path d="M30 10 H70 L60 24 H40 Z" fill="#1f3a8a"/>
+      <path d="M40 24 H60 L68 78 L50 94 L32 78 Z" fill="#4a90d9"/><path d="M36 50 L64 40 M34 66 L66 56" stroke="#1f3a8a" stroke-width="5"/></svg>`,
+    holiday: `<svg viewBox="0 0 100 100"><path d="M50 10 l11 25 27 3 -20 18 6 27 -24 -14 -24 14 6 -27 -20 -18 27 -3 Z" fill="#f2c14e"/>
+      <g fill="#e05a9a"><rect x="12" y="74" width="8" height="8" transform="rotate(20 16 78)"/><rect x="80" y="14" width="8" height="8"/></g></svg>`,
+  };
+  function showHoliday(h) {
+    const fx = document.getElementById('fx');
+    if (fx.dataset.theme !== (h.theme || '')) {
+      fx.dataset.theme = h.theme || '';
+      fx.innerHTML = h.theme === 'christmas'
+        ? Array.from({length: 40}, (_, i) => `<i class="flake" style="left:${(i * 37) % 100}vw;animation-duration:${8 + i % 7}s;animation-delay:-${i * 0.7}s"></i>`).join('')
+        : h.theme === 'newyear'
+        ? Array.from({length: 6}, (_, i) => `<div class="burst" style="left:${10 + i * 15}vw;top:${8 + (i * 29) % 40}vh;animation-delay:${i * 0.4}s">${ART.newyear}</div>`).join('')
+        : '';
+    }
+    const box = document.getElementById('holiday');
+    box.replaceChildren();
+    if (h.today) {
+      const t = tile(h.today, h.public ? 'Public holiday' : 'Today');
+      t.classList.add('holiday');
+      t.querySelector('b').dataset.mt = '';
+      t.insertAdjacentHTML('afterbegin', ART[h.theme] || ART.holiday);
+      box.append(t);
+    }
+  }
+  let news = [], newsAt = 0, newsroom = {};
+  function showNews() {
+    const el = document.getElementById('news');
+    el.hidden = !news.length;
+    if (!news.length) return;
+    const n = news[newsAt % news.length];
+    el.textContent = n.title;
+    el.onclick = newsroom.live ? openLive : null;
+  }
+  let popTimer;
+  function pop(title, body) {  // body is built from our own data, with text run through esc()
+    const el = document.getElementById('pop');
+    el.querySelector('h3').textContent = title;
+    el.querySelector('.body').innerHTML = body;
+    el.hidden = false;
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => el.hidden = true, 60000);
+  }
+  function routeMap(path) {
+    // a still map: a tap anywhere still closes the pop-up
+    const map = L.map(document.querySelector('#pop .routemap'), {zoomControl: false, dragging: false, touchZoom: false,
+      scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+    const line = L.polyline(path, {color: '#2f7de1', weight: 7}).addTo(map);
+    L.circleMarker(path[0], {radius: 9, color: '#fff', fillColor: '#1a9e5a', fillOpacity: 1}).addTo(map).bindTooltip('Home');
+    L.circleMarker(path[path.length - 1], {radius: 9, color: '#fff', fillColor: '#d9443b', fillOpacity: 1}).addTo(map);
+    map.fitBounds(line.getBounds(), {padding: [30, 30]});
+  }
+  async function openLive() {
+    const box = document.getElementById('live');
+    if (!box.hidden || !newsroom.live) return;
+    box.hidden = false;
+    let id = null;
+    try { id = (await (await fetch('/api/live')).json()).id; } catch (e) {}
+    // today's stream if the server found it, else YouTube's own "channel's live stream" link
+    box.querySelector('iframe').src = id ? `https://www.youtube.com/embed/${id}?autoplay=1`
+      : `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(newsroom.channel || '')}&autoplay=1`;
+  }
+  function closeLive() {
+    const box = document.getElementById('live');
+    box.hidden = true;
+    box.querySelector('iframe').src = 'about:blank';  // stops the sound
+  }
+  // a full rail (weather, drives, holiday, babies…) drops the QR code before it would have to scroll
+  const rail = document.querySelector('.rail');
+  function fitRail() {
+    rail.classList.remove('no-qr');
+    if (rail.scrollHeight > rail.clientHeight) rail.classList.add('no-qr');
+  }
+  new MutationObserver(fitRail).observe(rail, {childList: true, subtree: true, characterData: true});
+  new ResizeObserver(fitRail).observe(rail);
+  fitRail();
+  document.addEventListener('click', e => {   // tap away closes Settings
+    if (!e.target.closest('#settings')) document.querySelector('.settings-menu').hidden = true;
+  });
+  // new notes: shown big, stacked, until someone taps; each tap sends the top one into its place in the Notes panel
+  let seenNotes = null, noteQueue = [], noteFlying = false, stackKey = '';
+  function queueNewNotes(notes) {
+    if (seenNotes) for (const n of notes) if (!seenNotes.has(n.id) && !noteQueue.some(q => q.id === n.id)) noteQueue.push(n);
+    seenNotes = new Set(notes.map(n => n.id));   // the first look only learns what's already up: no show after a reload
+    if (!noteFlying) noteQueue = noteQueue.filter(q => seenNotes.has(q.id));   // ticked off on a phone meanwhile: drop it
+  }
+  function showNextNote() {   // draws the stack; called on every refresh, so it only redraws when the notes waiting change
+    if (noteFlying) return;
+    const box = document.getElementById('newnote'), key = noteQueue.map(n => n.id).join();
+    box.hidden = !noteQueue.length;
+    if (key === stackKey) return;
+    const newFront = stackKey.split(',')[0] !== String(noteQueue[0] && noteQueue[0].id);
+    stackKey = key;
+    box.firstElementChild.replaceChildren(...noteQueue.slice(0, 3).map((n, i) => {
+      const card = document.createElement('div');
+      card.className = i ? 'card back' : `card front${newFront ? ' pop' : ''}`;
+      if (i) card.style.transform = `translate(${i * 22}px, ${-i * 22}px) rotate(${i * 3}deg)`;   // the ones waiting peek out behind
+      card.innerHTML = '<small></small><b data-mt></b><span></span>' + (i ? '' : '<p></p>');
+      card.querySelector('small').textContent = noteQueue.length > 1 ? `📌 New note · ${i + 1} of ${noteQueue.length}` : '📌 New note';
+      card.querySelector('b').textContent = n.text;
+      card.querySelector('span').textContent = n.by ? `Added by ${n.by}` : '';
+      if (!i) card.querySelector('p').textContent = 'Tap to add it to the list';
+      return card;
+    }).reverse());   // the front card last, so it's drawn on top
+  }
+  function noteLanded() {
+    if (noteFlying || !noteQueue.length) return;
+    const box = document.getElementById('newnote'), card = box.querySelector('.front'), n = noteQueue[0];
+    const target = document.querySelector(`#info [data-note="${n.id}"]`);
+    noteFlying = true;
+    const done = () => {
+      if (card) card.style.visibility = 'hidden';
+      noteQueue = noteQueue.filter(q => q !== n);
+      const t = document.querySelector(`#info [data-note="${n.id}"]`);
+      if (t) {
+        t.style.visibility = '';
+        t.animate([{transform: 'scale(1.08)', boxShadow: '0 0 0 10px var(--alert)'}, {}], {duration: 900, easing: 'ease-out'});
+        if (!document.getElementById('pet').hidden) { clearTimeout(petTimer); petStep(t); }   // the animal goes to have a look
+      }
+      setTimeout(() => {   // a short pause, so a double tap moves one note, not two
+        noteFlying = false;
+        box.getAnimations().forEach(a => a.cancel());
+        showNextNote();
+      }, 500);
+    };
+    if (!target || !card || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+    const from = card.getBoundingClientRect(), to = target.getBoundingClientRect();
+    const move = `translate(${to.left + to.width / 2 - (from.left + from.width / 2)}px, ${to.top + to.height / 2 - (from.top + from.height / 2)}px)
+                  scale(${to.width / from.width}, ${to.height / from.height})`;
+    card.style.animation = 'none';
+    if (noteQueue.length === 1) box.animate([{background: '#000a'}, {background: '#0000'}], {duration: 700, fill: 'forwards'});   // the last one: the screen comes back
+    card.animate([{transform: 'none'}, {transform: move, opacity: .4}], {duration: 700, easing: 'cubic-bezier(.5, 0, .2, 1)', fill: 'forwards'}).onfinish = done;
+  }
+
+  info(); setInterval(info, 10000);   // every 10 seconds, so a note from a phone shows soon
+  setInterval(() => { newsAt++; showNews(); }, 10000);
+</script>
+  {% include "_video.html" %}
+</body>
+</html>

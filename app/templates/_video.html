@@ -1,0 +1,66 @@
+{# A YouTube video sent from a phone, in the bottom-left corner of every screen page. It carries on where it was
+   when the screen moves to another page: the place is kept in localStorage, shared by all the screen's pages. #}
+<div id="video" hidden>
+  <div class="slot"></div>
+  <div class="bar"><button onclick="videoFull()">Full screen</button><button onclick="closeVideo()">✕ Close</button></div>
+</div>
+<style>
+  #video { position:fixed; left:28px; bottom:24px; width:min(560px, 40vw); z-index:75; border-radius:18px; overflow:hidden;
+           background:var(--panel, #fff); border:1.5px solid var(--edge, #ccc); box-shadow:0 6px 24px #0004; }
+  #video[hidden] { display:none; }
+  #video .slot { aspect-ratio:16/9; background:#000; }
+  #video iframe { display:block; width:100%; height:100%; border:0; }
+  #video .bar { display:flex; justify-content:flex-end; gap:8px; padding:8px; }
+  #video .bar button { padding:12px 24px; font:700 18px var(--sans, system-ui, sans-serif); border:1.5px solid var(--edge, #ccc);
+                       border-radius:14px; background:var(--bg, #fff); color:var(--fg, #222); }
+</style>
+<script>
+  let videoId = null, videoPlayer = null;
+  const videoAt = () => { try { return JSON.parse(localStorage.getItem('video-at')) || {}; } catch (e) { return {}; } };
+
+  function whenYouTube(f) {
+    if (window.YT && YT.Player) return f();
+    (window.ytWaiting = window.ytWaiting || []).push(f);
+    if (document.getElementById('yt-api')) return;
+    window.onYouTubeIframeAPIReady = () => ytWaiting.forEach(g => g());
+    const s = document.createElement('script');
+    s.id = 'yt-api'; s.src = 'https://www.youtube.com/iframe_api';
+    document.head.append(s);
+  }
+
+  function showVideo(id) {
+    if ((id || null) === videoId) return;
+    videoId = id || null;
+    document.getElementById('video').hidden = !videoId;
+    document.body.classList.toggle('has-video', !!videoId);
+    if (videoPlayer) { videoPlayer.destroy(); videoPlayer = null; }
+    const el = document.createElement('div');
+    document.querySelector('#video .slot').replaceChildren(el);
+    if (!videoId) return;
+    const at = videoAt(), same = at.id === videoId;
+    whenYouTube(() => videoPlayer = new YT.Player(el, {videoId, playerVars: {
+      autoplay: same && at.paused ? 0 : 1, start: same ? Math.floor(at.t) : 0, playsinline: 1}}));
+  }
+
+  setInterval(() => {  // remember the place, so the next page carries on from here
+    if (!videoPlayer || !videoPlayer.getCurrentTime) return;
+    try {
+      localStorage.setItem('video-at', JSON.stringify({id: videoId, t: videoPlayer.getCurrentTime(),
+                                                       paused: videoPlayer.getPlayerState() === YT.PlayerState.PAUSED}));
+    } catch (e) {}
+  }, 1000);
+
+  const videoPost = url => fetch(url, {method: 'POST', headers: {'Accept': 'application/json'}});
+  async function closeVideo() { await videoPost('/api/video/close'); showVideo(null); }
+  async function videoFull() {  // also for videos whose owners block playing them inside other pages
+    const id = videoId, t = videoPlayer && videoPlayer.getCurrentTime ? Math.floor(videoPlayer.getCurrentTime()) : 0;
+    await videoPost('/api/video/close');
+    location.href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${t}s`;
+  }
+
+  async function pollVideo() {
+    try { showVideo((await (await fetch('/api/timers')).json()).video); } catch (e) {}
+  }
+  pollVideo();
+  setInterval(pollVideo, 3000);
+</script>

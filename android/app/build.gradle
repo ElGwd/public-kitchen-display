@@ -1,0 +1,13 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "local.kitchen"
+    compileSdk 36
+    defaultConfig {
+        applicationId "local.kitchen"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+    }
+}

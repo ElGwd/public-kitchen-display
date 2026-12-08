@@ -1,0 +1,39 @@
+/* Kitchen screen themes, "Warm glass": frosted panels over a warm backdrop, amber for what's active.
+   Dark "espresso" (the default) and light (data-theme="light"). theme.js picks one. The phone pages use the same colours. */
+:root { --bg:#1d1611; --fg:#faf3ec; --muted:#d9cbbd; --head:#faf3ec; --panel:rgba(40,29,23,.5); --raised:rgba(255,255,255,.08);
+        --edge:rgba(255,255,255,.12); --line:rgba(255,255,255,.12); --accent:#ffbf5e; --accent-text:#ffbf5e; --on-accent:#2b1a02; --alert:#ffab98; --on-alert:#2b1a02;
+        --qr:#fff; --shade:rgba(0,0,0,.45);
+        --backdrop:radial-gradient(70% 60% at 10% 0%, #5a3b26 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #3b2a20 0%, transparent 70%), #1d1611;
+        --sans:"Plus Jakarta Sans", system-ui, sans-serif; --mono:"JetBrains Mono", ui-monospace, monospace; }
+:root[data-theme="light"] { --bg:#efe6dc; --fg:#12161d; --muted:#434b58; --head:#12161d; --panel:rgba(255,255,255,.46); --raised:rgba(255,255,255,.55);
+        --edge:rgba(255,255,255,.7); --line:rgba(18,22,29,.1); --accent:#ffb648; --accent-text:#8a5d05; --on-accent:#2b1a02; --alert:#a3321f; --on-alert:#fff;
+        --shade:rgba(0,0,0,.14);
+        --backdrop:radial-gradient(70% 60% at 10% 0%, #fff4e3 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #e9d3bd 0%, transparent 70%), #efe6dc; }
+html { background:var(--backdrop) fixed; }
+body { background:transparent !important; }
+/* glass: see-through panels with a thin inner rim and a soft shadow, instead of solid cards with a border.
+   No backdrop blur: the backdrop is a smooth gradient, so blur adds nothing but work for the Pi's GPU. */
+.rail, .panel, #news, #cal > div { border:0 !important; border-radius:34px !important;
+  box-shadow:inset 0 0 0 1px var(--edge), 0 1px 2px var(--shade), 0 14px 36px var(--shade); }
+.rail nav button, .theme-btn, .quick button, .shopping li:not(.aisle):not(.empty), .timer, .filter-btn { border-radius:999px !important; }
+.shopping li::before { border-radius:999px !important; }
+.tile { border-radius:24px !important; }
+.rail nav button.go, .badge { box-shadow:0 0 22px color-mix(in srgb, var(--accent) 60%, transparent); }
+.badge { background:var(--accent) !important; color:var(--on-accent) !important; }
+.timer { background:color-mix(in srgb, var(--accent) 30%, transparent) !important; border-color:color-mix(in srgb, var(--accent) 60%, transparent) !important; }
+/* Home screen tile colours: weather by sky, a slower-than-usual drive, a job that's due, and a chore missed two days running */
+.tile.wx-sun { background:color-mix(in srgb, var(--raised) 80%, #f2c14e); border-color:#f2c14e; }
+.tile.wx-cloud { background:color-mix(in srgb, var(--raised) 82%, #9aa6b8); border-color:#9aa6b8; }
+.tile.wx-fog { background:color-mix(in srgb, var(--raised) 82%, #b9b2a1); border-color:#b9b2a1; }
+.tile.wx-rain { background:color-mix(in srgb, var(--raised) 78%, #38bdf8); border-color:#38bdf8; }
+.tile.wx-storm { background:color-mix(in srgb, var(--raised) 75%, #7b5fc7); border-color:#7b5fc7; }
+.tile.slow { border-color:#d9822b; }
+.tile.slow b { color:#d9822b; }
+.tile.fast { border-color:var(--accent); }
+.tile.fast b { color:var(--fg); }
+.tile.ok { background:rgba(127,211,154,.22); border-color:rgba(127,211,154,.5); }
+.tile.ok span { color:var(--fg); }
+.tile.alert { background:color-mix(in srgb, var(--accent) 22%, transparent); border-color:color-mix(in srgb, var(--accent) 60%, transparent); }
+.tile.alert span { color:var(--fg); }
+.tile.overdue { background:#be123c; border-color:#be123c; }
+.tile.overdue b, .tile.overdue span { color:#fff; }

@@ -1,0 +1,113 @@
+{# Shared wish list. Needs post(), esc() and masterPost() from _timers.html and _list.html. The phone page sets wish_form
+   to add wishes; the kitchen screen only shows them (and can remove or re-rank them, like the shopping list). #}
+{% if wish_title %}<div class="list-head"><h2>{{ wish_title }}</h2>
+  <button type="button" class="filter-btn" onclick="swapLists()" aria-label="Show the shopping list"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6 H20 M10 12 H20 M10 18 H20 M4 6 L5.5 7.5 L7.5 5 M4 12 L5.5 13.5 L7.5 11 M4.5 18 H6.5"/></svg></button>
+  <button type="button" id="wish-filter-btn" class="filter-btn" aria-expanded="false" aria-controls="wish-filters" aria-label="Filter the wish list"
+          onclick="toggleWishFilters()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg><i class="fdot" hidden></i></button></div>{% endif %}
+{% if wish_form %}<form class="wish-form" id="wish-form" onsubmit="addWish(this); return false">
+  <input name="name" placeholder="What do you wish for? (blank: the link's name)" autocomplete="off" aria-label="Wish">
+  <input name="link" placeholder="Link" autocomplete="off" aria-label="Link">
+  <input name="link2" placeholder="Second link (optional)" autocomplete="off" aria-label="Second link">
+  <input name="price" placeholder="Price" inputmode="decimal" autocomplete="off" aria-label="Price">
+  <select name="priority" aria-label="Priority"><option>High</option><option selected>Medium</option><option>Low</option></select>
+  <button type="submit">Add</button>
+</form>{% endif %}
+<div id="wish-filters" class="wish-filters{% if wish_title %} folded{% endif %}"><div id="wish-tabs" hidden></div></div>
+<ul id="wishes" class="shopping wishes"></ul>
+<style>
+  .wish-form { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .wish-form input, .wish-form select { min-height:44px; padding:8px 12px; font:inherit; font-size:16px; border-radius:12px;
+                  border:1.5px solid var(--edge); background:var(--raised); color:var(--fg); min-width:0; }
+  .wish-form input[name=name] { grid-column:1 / -1; }
+  .wish-form button { grid-column:1 / -1; min-height:46px; }
+  .wishes li.wish { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; cursor:default; }
+  .wishes li.wish > form.wish-edit { flex:1 1 100%; margin:0; }
+  .wishes .wish-name { flex:1 1 60%; min-width:0; font-weight:700; overflow-wrap:anywhere; }
+  .wishes .price { font-weight:700; white-space:nowrap; }
+  .wishes .check-flag { color:var(--alert); font-size:.7em; font-weight:800; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+  .wishes .wish-links { flex:1 1 100%; display:flex; gap:12px; flex-wrap:wrap; font-size:.85em; }
+  .wishes .wish-links a { color:var(--accent-text, var(--accent)); }
+  .wishes .wish-ctrl { flex:none; display:flex; align-items:center; gap:6px; }
+  .wishes li.wish::before { display:none; }
+  .wishes .wish-ctrl select { padding:4px 6px; font:inherit; border-radius:10px; border:1.5px solid var(--edge);
+                              background:var(--raised); color:var(--fg); }
+  .wishes li.aisle { padding-top:10px; }
+  .wishes li.aisle:first-child { padding-top:2px; }
+  #wish-tabs select { width:100%; min-height:44px; padding:8px 12px; margin-bottom:10px; font:inherit; font-weight:700; font-size:16px;
+                      border-radius:12px; border:1.5px solid var(--edge); background:var(--raised); color:var(--fg); }
+  /* the section filter sits behind the funnel on the kitchen screen, like the shopping list's filters */
+  .wish-filters { margin-bottom:10px; }
+  .wish-filters > div { display:block; width:auto; min-width:150px; max-width:220px; }
+  .wish-filters.folded:not(.open) { display:none; }
+  .wish-filters.folded.open { width:100%; margin-left:0; }
+</style>
+<script>
+  let lastWishes = '', data = null, editing = null, sectionFilter = '';   // editing: the id of the wish whose edit form is open
+  const money = p => /^[\d.,]+$/.test(p) ? '$' + p : p;   // "549.99" shows as "$549.99"; anything already written out stays as typed
+  const siteOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Link'; } };
+  async function loadWishes() {
+    if (editing !== null) return;   // an open edit form isn't redrawn under the typing
+    try {
+      const text = await (await fetch('/api/wishes')).text();
+      if (text === lastWishes) return;   // nothing changed: leave the rows alone, a dropdown may be open
+      lastWishes = text;
+      data = JSON.parse(text);
+      paint();
+    } catch (e) {}
+  }
+  function paint() {
+    const {wishes, priorities, sections} = data;
+    const used = new Set(wishes.map(w => w.section));
+    if (!used.has(sectionFilter)) sectionFilter = '';   // a section that's now empty shows everything again
+    const tabs = document.getElementById('wish-tabs');   // the section filter, like the shopping list's aisles
+    tabs.hidden = used.size < 2;
+    tabs.innerHTML = `<select aria-label="Section" onchange="sectionFilter = this.value; lastWishes = ''; loadWishes()">` +
+      ['', ...sections.filter(s => used.has(s))].map(s => `<option value="${esc(s)}"${s === sectionFilter ? ' selected' : ''}>${s ? esc(s) : 'All sections'}</option>`).join('') + '</select>';
+    const fdot = document.querySelector('#wish-filter-btn .fdot');   // a dot on the funnel while a section is picked
+    if (fdot) fdot.hidden = !sectionFilter;
+    const shown = wishes.filter(w => !sectionFilter || w.section === sectionFilter);
+    let band = null;
+    document.getElementById('wishes').innerHTML = shown.length
+      ? shown.map(w => {
+          const head = w.priority !== band ? `<li class="aisle">${esc(w.priority)} priority</li>` : '';
+          band = w.priority;
+          if (w.id === editing) return head + `<li class="wish"><form class="wish-form wish-edit" onsubmit="saveWish(event, ${w.id}); return false">` +
+            `<input name="name" value="${esc(w.name)}" aria-label="Name">` +
+            `<input name="link" value="${esc(w.links[0] || '')}" placeholder="Link" autocomplete="off" aria-label="Link">` +
+            `<input name="link2" value="${esc(w.links[1] || '')}" placeholder="Second link (optional)" autocomplete="off" aria-label="Second link">` +
+            `<input name="price" value="${esc(w.price)}" placeholder="Price" inputmode="decimal" autocomplete="off" aria-label="Price">` +
+            `<button type="submit">Save</button><button type="button" class="ghost" onclick="cancelEdit()">Cancel</button></form></li>`;
+          const links = w.links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(siteOf(u))}</a>`).join('');
+          const flag = w.check ? ` <span class="check-flag" title="The shop page gave no name or price. Edit it to fill them in.">⚑ check</span>` : '';
+          return head + `<li class="wish"><span class="wish-name" data-mt>${esc(w.name)}${flag}</span>` +
+            `<span class="wish-ctrl">${w.price ? `<b class="price">${esc(money(w.price))}</b>` : ''}` +
+            `<select class="section" aria-label="Section of ${esc(w.name)}" onchange="post('/api/wishes/${w.id}/section', {section: this.value}).then(loadWishes)">` +
+            sections.map(s => `<option${s === w.section ? ' selected' : ''}>${s}</option>`).join('') + `</select>` +
+            `<select aria-label="Priority of ${esc(w.name)}" onchange="post('/api/wishes/${w.id}/priority', {priority: this.value}).then(loadWishes)">` +
+            priorities.map(p => `<option${p === w.priority ? ' selected' : ''}>${p}</option>`).join('') + `</select>` +
+            `<button class="rm" aria-label="Edit ${esc(w.name)}" onclick="editWish(${w.id})">✎</button>` +
+            `<button class="rm" aria-label="Remove ${esc(w.name)}" onclick="masterPost('/api/wishes/${w.id}/remove')">✕</button></span>` +
+            (links ? `<span class="wish-links">${links}</span>` : '') + `</li>`;
+        }).join('')
+      : '<li class="empty">No wishes yet</li>';
+  }
+  function toggleWishFilters() {   // the funnel: opens or closes the section filter under the header
+    const open = document.getElementById('wish-filters').classList.toggle('open');
+    document.getElementById('wish-filter-btn').setAttribute('aria-expanded', String(open));
+  }
+  function editWish(id) { editing = id; paint(); }
+  function cancelEdit() { editing = null; lastWishes = ''; loadWishes(); }
+  async function saveWish(event, id) {
+    const r = await post(`/api/wishes/${id}/edit`, Object.fromEntries(new FormData(event.target)));
+    if (r.ok) { editing = null; lastWishes = ''; loadWishes(); }
+    else alert((await r.json().catch(() => ({}))).message || 'Could not save that.');
+  }
+  async function addWish(form) {
+    const r = await post('/api/wishes', Object.fromEntries(new FormData(form)));
+    if (r.ok) form.reset();
+    else alert((await r.json().catch(() => ({}))).message || 'Could not add that.');
+    loadWishes();
+  }
+  loadWishes();
+  setInterval(loadWishes, 5000);
+</script>

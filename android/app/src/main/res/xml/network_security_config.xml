@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http only to the kitchen Pi: LOCAL and AWAY in MainActivity.java. Change both places together. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">kitchen.local</domain>
+        <domain includeSubdomains="false">kitchen</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit {{ r.title }}</title>
+<meta name="theme-color" content="#efe6dc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1611" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  /* the phone page's colours (send.html), solid: warm glass without the glass */
+  :root { --bg:#efe6dc; --panel:#fffaf4; --edge:#e6d9cb; --fg:#12161d; --muted:#434b58; --head:#12161d; --accent:#ffb648; --accent-text:#8a5d05;
+          --on-accent:#2b1a02; --field:#f6eee5; --ok:#1f7a3d; --err:#a3321f; --sans:"Plus Jakarta Sans", system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1d1611; --panel:#2a201a; --edge:#43362c; --fg:#faf3ec; --muted:#d9cbbd; --head:#faf3ec; --accent:#ffbf5e; --accent-text:#ffbf5e;
+            --on-accent:#2b1a02; --field:#352a22; --ok:#7fd39a; --err:#ffab98; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.4 var(--sans); }
+  form { max-width:560px; margin:0 auto; padding:20px 16px 110px; display:flex; flex-direction:column; gap:14px; }
+  a { color:var(--accent-text); font-weight:700; text-decoration:none; }
+  h1 { margin:6px 0 0; font:800 30px/1.1 var(--sans); color:var(--head); }
+  .card { margin:0; padding:16px; border-radius:18px; background:var(--panel); border:1.5px solid var(--edge);
+          display:flex; flex-direction:column; gap:12px; min-width:0; }
+  legend { padding:0 6px; font:800 19px var(--sans); color:var(--head); }
+  label { display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--muted); min-width:0; }
+  small { font-size:13px; }
+  textarea, input, select { width:100%; min-height:48px; padding:12px; font:17px/1.4 var(--sans); border-radius:12px;
+                            border:1.5px solid var(--edge); background:var(--field); color:var(--fg); }
+  textarea { resize:vertical; }
+  .fields { display:flex; gap:10px; }
+  .fields label { flex:1; }
+  .fields label.narrow { flex:0 0 84px; }
+  .linked { flex-direction:row; align-items:center; justify-content:space-between; }
+  .bar { position:fixed; left:0; right:0; bottom:0; padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+         display:flex; align-items:center; gap:12px; background:var(--panel); border-top:1.5px solid var(--edge); }
+  .bar p { flex:1; margin:0; font-size:15px; font-weight:600; }
+  .bar p.ok { color:var(--ok); } .bar p.err { color:var(--err); }
+  button { min-height:48px; padding:10px 28px; font:700 17px var(--sans); border:0; border-radius:999px;
+           background:var(--accent); color:var(--on-accent); }
+  button:disabled { opacity:.5; }
+</style>
+</head>
+<body>
+<form id="card">
+  <div><a href="/#recipes">‹ Recipes</a> &nbsp;·&nbsp; <a href="/recipes/{{ name }}">View card</a></div>
+  <h1>Edit card</h1>
+
+  <div class="card">
+    <label>Title <input name="title" value="{{ r.title }}" required maxlength="80"></label>
+    <label>Description (optional) <input name="subtitle" value="{{ subtitle }}" maxlength="160"></label>
+    <div class="fields">
+      <label class="narrow">Serves <input name="serves" value="{{ r.serves or 2 }}" inputmode="numeric" maxlength="3"></label>
+      <label>Group <select name="meat">{% for m in meats %}<option{{ ' selected' if m == meat }}>{{ m }}</option>{% endfor %}
+        {% if meat not in meats %}<option selected>{{ meat }}</option>{% endif %}</select></label>
+      <label>With <select name="carb">{% for c in carbs %}<option{{ ' selected' if c == carb }}>{{ c }}</option>{% endfor %}
+        {% if carb not in carbs %}<option selected>{{ carb }}</option>{% endif %}</select></label>
+    </div>
+  </div>
+
+  {% for p in parts %}{% if p.use %}
+  <div class="card part linked" data-use="{{ p.use }}" data-label="{{ p.label }}">
+    <span><small>{{ p.label }} · its own card</small><br><b>{{ p.name }}</b></span>
+    <a href="/recipes/{{ p.use }}.html/edit">Edit ›</a>
+  </div>
+  {% else %}
+  <fieldset class="card part">
+    <legend>{{ p.name or p.label }}</legend>
+    <div class="fields">
+      <label>Label <input data-f="label" value="{{ p.label }}" maxlength="14"></label>
+      <label>Time <input data-f="time" value="{{ p.time }}" maxlength="30"></label>
+    </div>
+    <label>Name <input data-f="dish" value="{{ p.name }}" maxlength="120"></label>
+    <label>Ingredients, one per line. Household measure in brackets at the end.
+      <textarea data-f="ingredients" rows="{{ [p.ingredients|length + 1, 3]|max }}">{{ p.ingredients|join('\n') }}</textarea></label>
+    <label>Steps, one per line (blank lines are ignored). Write times like "6-8 min" to get a timer.
+      <textarea data-f="steps" rows="{{ [p.steps.count('\n') * 2 + 3, 4]|max }}">{{ p.steps }}</textarea></label>
+  </fieldset>
+  {% endif %}{% endfor %}
+
+  <div class="card">
+    <label>Tips, one per line, like "Ahead: marinate overnight."
+      <textarea name="tips" rows="{{ [r.tips|length * 2 + 1, 3]|max }}">{% for t in r.tips %}{{ t.label }}: {{ t.text }}
+
+{% endfor %}</textarea></label>
+  </div>
+
+  <div class="bar"><p id="status" role="status"></p><button type="submit">Save</button></div>
+</form>
+<script>
+  const form = document.getElementById('card'), status = document.getElementById('status');
+  const lines = text => text.split('\n').map(s => s.trim()).filter(Boolean);
+  const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 4 + 'px'; };   // show all the text, no scrolling inside a box
+  form.querySelectorAll('textarea').forEach(t => { grow(t); t.oninput = () => grow(t); });
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const field = name => form.elements[name].value.trim();
+    const parts = [...form.querySelectorAll('.part')].map(p => {
+      if (p.dataset.use) return {use: p.dataset.use, label: p.dataset.label};
+      const f = name => p.querySelector(`[data-f=${name}]`).value.trim();
+      return {label: f('label'), time: f('time'), dish: f('dish'), ingredients: lines(f('ingredients')),
+              // the screen splits steps at ". Capital", so every line must end a sentence
+              method: lines(f('steps')).map(s => /[.!?]$/.test(s) ? s : s + '.').join(' ')};
+    });
+    const tips = lines(field('tips')).map(t => {
+      const colon = t.indexOf(':');
+      return colon > 0 && colon <= 20 ? {label: t.slice(0, colon).trim(), text: t.slice(colon + 1).trim()} : {label: 'Tip', text: t};
+    });
+    const button = form.querySelector('button');
+    button.disabled = true;
+    status.className = '';
+    status.textContent = 'Saving…';
+    try {
+      const r = await fetch('/api/recipes', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+        body: JSON.stringify({slug: {{ name|tojson }}, replace: true, title: field('title'), subtitle: field('subtitle'),
+                              serves: field('serves'), meat: field('meat'), carb: field('carb'), parts, tips})});
+      const d = await r.json();
+      status.className = d.ok ? 'ok' : 'err';
+      status.textContent = d.ok ? 'Saved ✓' : d.message;
+    } catch (err) { status.className = 'err'; status.textContent = 'Couldn’t reach the kitchen screen.'; }
+    button.disabled = false;
+  };
+</script>
+</body>
+</html>

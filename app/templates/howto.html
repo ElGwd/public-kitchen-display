@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/theme.js"></script>
+<script src="/static/lang.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; padding:16px 16px 90px; font:17px/1.55 var(--sans); background:var(--bg); color:var(--fg); }
+  .page { max-width:1400px; margin:0 auto; }
+  .panel { margin-bottom:16px; padding:18px; background:var(--panel); border:1.5px solid var(--edge); border-radius:24px; }
+  button { font:700 17px var(--sans); border:1.5px solid var(--edge); border-radius:16px; background:var(--raised); color:var(--fg); cursor:pointer; }
+  .back { width:100%; min-height:52px; margin-bottom:14px; border-color:var(--accent); background:var(--accent); color:var(--on-accent); }
+  /* contents: a card at the top on a phone, a column that stays put on the kitchen screen */
+  .toc h2 { margin:0 0 8px; font:800 13px/1.3 var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .toc a { display:block; padding:11px 12px; border-radius:12px; color:var(--fg); font-weight:700; text-decoration:none; }
+  .toc a.sub { padding:8px 12px 8px 28px; font-weight:500; font-size:.92em; color:var(--muted); }
+  .toc a[aria-current="true"] { background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--accent-text); }
+  .top { position:fixed; right:16px; bottom:16px; min-height:52px; padding:0 22px; box-shadow:0 6px 20px #0005; }
+  h1 { margin:4px 0 6px; font:800 32px/1.1 var(--sans); color:var(--head); }
+  main h2 { margin:0 0 10px; font:800 24px/1.2 var(--sans); color:var(--head); }
+  h3 { margin:26px 0 6px; padding-top:18px; border-top:1.5px solid var(--edge); font-size:19px; font-weight:800; color:var(--accent-text); }
+  main h2, h3 { scroll-margin-top:16px; }
+  p { margin:8px 0; }
+  ul, ol { margin:6px 0; padding-left:26px; }
+  li { margin:6px 0; }
+  code { padding:1px 6px; border-radius:6px; background:var(--raised); border:1px solid var(--edge); font:.88em var(--mono); overflow-wrap:anywhere; }
+  .scroll { overflow-x:auto; }   /* a wide table scrolls by itself, the page doesn't */
+  table { width:100%; margin:10px 0; border-collapse:collapse; }
+  th, td { padding:10px; text-align:left; vertical-align:top; border-bottom:1px solid var(--edge); }
+  td:first-child { font-weight:700; }
+  th { color:var(--muted); font-size:.8em; text-transform:uppercase; letter-spacing:.06em; }
+  @media (min-width:1000px) {
+    body { padding:24px 24px 60px; font-size:21px; }
+    .page { display:grid; grid-template-columns:340px minmax(0, 1fr); gap:24px; align-items:start; }
+    .toc { position:sticky; top:24px; max-height:calc(100vh - 48px); overflow:auto; scrollbar-width:none; margin:0; }
+    .top { display:none; }   /* the contents are always in view here */
+    h1 { font-size:42px; } main h2 { font-size:30px; } h3 { font-size:23px; }
+    main h2, h3 { scroll-margin-top:24px; }
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <nav class="toc panel" id="toc" aria-label="Contents">
+      <button class="back" onclick="history.length > 1 ? history.back() : location.href = '/'">‹ Back</button>
+      <h2>Contents</h2>
+    </nav>
+    <main>
+      {{ guide|safe or '<p>The guide (KITCHEN-101.md) is missing.</p>'|safe }}
+    </main>
+  </div>
+  <button class="top" onclick="scrollTo(0, 0)">↑ Contents</button>
+<script>
+  const main = document.querySelector('main'), toc = document.getElementById('toc');
+  main.querySelectorAll('table').forEach(t => {
+    const box = document.createElement('div');
+    box.className = 'scroll';
+    t.replaceWith(box);
+    box.append(t);
+  });
+  // each "## " part of the guide becomes a card, and it and its "### " parts get a line in the contents
+  let card = Object.assign(document.createElement('section'), {className: 'panel'});
+  for (const node of [...main.children]) {
+    if (node.tagName === 'H2' && card.children.length) {
+      main.insertBefore(card, node);
+      card = Object.assign(document.createElement('section'), {className: 'panel'});
+    }
+    card.append(node);
+  }
+  main.append(card);
+  const links = new Map();
+  main.querySelectorAll('h2, h3').forEach((h, i) => {
+    h.id = 'part-' + i;
+    const a = Object.assign(document.createElement('a'), {href: '#' + h.id, textContent: h.textContent, className: h.tagName === 'H3' ? 'sub' : ''});
+    toc.append(a);
+    links.set(h, a);
+  });
+  // light up the part being read: the last heading at or above the top of the window
+  function mark() {
+    let now = null;
+    for (const h of links.keys()) if (h.getBoundingClientRect().top < 120) now = h;
+    links.forEach((a, h) => a.setAttribute('aria-current', h === now));
+  }
+  addEventListener('scroll', mark, {passive: true});
+  mark();
+  // Spanish: button names (bold) become the ones the pages really show and are fenced off; DeepL does the rest, a block at a time
+  if (lang === 'es') (async () => {
+    main.querySelectorAll('b').forEach(b => {
+      const t = tr(b.textContent);
+      if (t !== b.textContent) { b.textContent = t; b.translate = false; }
+    });
+    const blocks = [...main.querySelectorAll('h1, h2, h3, p, li, th, td')];
+    for (let i = 0; i < blocks.length; i += 20) {   // the server takes 20 at a time
+      const part = blocks.slice(i, i + 20);
+      try {
+        const out = (await (await fetch('/api/translate', {method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({html: true, texts: part.map(b => b.innerHTML)})})).json()).texts;
+        part.forEach((b, j) => {
+          if (out[j] == null) return;   // DeepL didn't answer: that block stays in English
+          b.innerHTML = out[j];         // our own guide, back from DeepL with the same tags
+          if (links.has(b)) links.get(b).textContent = b.textContent;
+        });
+      } catch (e) {}
+    }
+  })();
+</script>
+</body>
+</html>

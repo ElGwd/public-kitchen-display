@@ -1,0 +1,91 @@
+<!doctype html><html><head><meta charset=utf8><meta name="meat" content="Chicken"><meta name="carb" content="Rice"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Chicken Fried Rice</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #F3F4EA; --surface: #FCFBF5; --surface-raised: #FFFFFF;
+    --ink: #232F1F; --ink-soft: #4B5642; --muted: #7C8571; --line: #DEDFCE;
+    --accent: #8A2F52; --accent-soft: #F3E3EA;
+    --accent-2: #A66A1E; --accent-2-soft: #F1E4CE;
+    --shadow: 0 1px 2px rgba(35,47,31,0.06), 0 6px 20px rgba(35,47,31,0.05);
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg:#171C14;--surface:#1F2519;--surface-raised:#252C1E;
+    --ink:#EDEAE0;--ink-soft:#C3C9B7;--muted:#8B9481;--line:#333B29;
+    --accent:#E28AAC;--accent-soft:#3A2530;--accent-2:#E0AC5C;--accent-2-soft:#3A3020;
+    --shadow:0 1px 2px rgba(0,0,0,0.3),0 6px 20px rgba(0,0,0,0.25);
+  }}
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg:#171C14;--surface:#1F2519;--surface-raised:#252C1E;
+    --ink:#EDEAE0;--ink-soft:#C3C9B7;--muted:#8B9481;--line:#333B29;
+    --accent:#E28AAC;--accent-soft:#3A2530;--accent-2:#E0AC5C;--accent-2-soft:#3A3020;
+    --shadow:0 1px 2px rgba(0,0,0,0.3),0 6px 20px rgba(0,0,0,0.25);
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:'Public Sans',ui-sans-serif,system-ui,sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+
+  .page { max-width:480px; margin:0 auto; padding:48px 20px 72px; }
+
+  .eyebrow { font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent-2); margin:0 0 10px; }
+  h1 { font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:clamp(26px,5vw,36px); line-height:1.08; margin:0 0 32px; text-wrap:balance; }
+
+  .day-card { background:var(--surface-raised); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow); }
+
+  .meal { padding:20px 22px 22px; }
+  .meal + .meal { border-top:1px solid var(--line); padding-top:18px; margin-top:2px; }
+  .meal-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+  .meal-label { font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; font-weight:500; border-radius:999px; padding:3px 10px; }
+  .meal-label.dinner { color:var(--accent); background:var(--accent-soft); }
+  .time-badge { font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--muted); white-space:nowrap; }
+  .dish-name { font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:20px; line-height:1.2; margin:0 0 12px; text-wrap:balance; }
+  .ingredients { font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft); line-height:1.75; margin:0 0 12px; padding:0; list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; }
+  .ingredients li::before { content:"· "; color:var(--muted); }
+  .method { font-size:13.5px; color:var(--ink-soft); margin:0; padding-top:12px; border-top:1px dashed var(--line); }
+
+  .tip { display:flex; gap:10px; align-items:flex-start; background:var(--accent-2-soft); border:1px solid var(--line); border-radius:10px; padding:12px 16px; font-size:13.5px; color:var(--ink-soft); margin-top:20px; }
+  .tip .mark { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent-2); font-weight:500; flex-shrink:0; margin-top:2px; }
+  .tip strong { color:var(--ink); }
+
+  @media (max-width:480px) {
+    .ingredients { grid-template-columns:1fr; }
+  }
+</style>
+
+<div class="page">
+  <p class="eyebrow">Dinner · serves 2</p>
+  <h1>Chicken Fried Rice</h1>
+
+  <article class="day-card">
+    <div class="meal">
+      <div class="meal-head">
+        <span class="meal-label dinner">Dinner</span>
+        <span class="time-badge">15 min</span>
+      </div>
+      <h2 class="dish-name">Chicken fried rice</h2>
+      <ul class="ingredients">
+        <li>Cooked chicken, sliced or diced</li>
+        <li>Day-old cooked rice</li>
+        <li>2–3 eggs</li>
+        <li>3–4 cloves garlic, minced</li>
+        <li>45ml soy sauce <span class="vol">(2 tbsp + 1 tsp)</span></li>
+        <li>15ml oyster sauce <span class="vol">(3 tsp)</span></li>
+        <li>5ml sesame oil <span class="vol">(1 tsp)</span></li>
+        <li>Spring onion, to finish</li>
+        <li>Frozen peas or corn (optional)</li>
+        <li>Neutral oil, for the pan</li>
+      </ul>
+      <p class="method">Get the pan or wok very hot — this is the key. Add oil, fry garlic 30 seconds. Add chicken and toss to warm through. Push everything to the side, crack eggs in, scramble until just set then break up and mix through. Add the cold rice and break up any clumps. Let it sit undisturbed 20–30 seconds so it gets colour, then toss. Add peas or corn if using. Splash in soy and oyster sauce, toss hard for another minute on high heat. Finish with sesame oil and spring onion.</p>
+    </div>
+  </article>
+
+  <div class="tip">
+    <span class="mark">Tip</span>
+    <span>Day-old cold rice is ideal — it fries without clumping. Don't stir constantly; letting it sit on the heat is what gives it that slight char. High heat the whole time.</span>
+  </div>
+</div>
+
+</body></html>

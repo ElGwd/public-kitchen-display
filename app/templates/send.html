@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen</title>
+<link rel="manifest" href="/static/manifest.json">
+<script src="/static/lang.js"></script>
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kitchen">
+<meta name="theme-color" content="#efe6dc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1611" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  /* "Warm glass", the kitchen screen's colours (theme.css): light, or dark "espresso" when the phone is in dark mode */
+  :root { --bg:#efe6dc; --panel:rgba(255,255,255,.46); --raised:rgba(255,255,255,.6); --edge:rgba(255,255,255,.75); --fg:#12161d;
+          --muted:#434b58; --accent:#ffb648; --accent-text:#8a5d05; --on-accent:#2b1a02; --ok:#1f7a3d; --err:#a3321f; --shade:rgba(0,0,0,.12);
+          --bar:rgba(40,29,23,.82); --on-bar:#faf3ec;
+          --backdrop:radial-gradient(90% 50% at 10% 0%, #fff4e3 0%, transparent 70%), radial-gradient(80% 50% at 100% 100%, #e9d3bd 0%, transparent 70%), #efe6dc;
+          --glass:blur(26px) saturate(190%);
+          --sans:"Plus Jakarta Sans", system-ui, sans-serif; --mono:"JetBrains Mono", ui-monospace, monospace; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1d1611; --panel:rgba(40,29,23,.5); --raised:rgba(255,255,255,.08); --edge:rgba(255,255,255,.12); --fg:#faf3ec;
+            --muted:#d9cbbd; --accent:#ffbf5e; --accent-text:#ffbf5e; --ok:#2f7d4a; --err:#b8402b; --shade:rgba(0,0,0,.4);
+            --bar:rgba(255,255,255,.12);
+            --backdrop:radial-gradient(90% 50% at 10% 0%, #5a3b26 0%, transparent 70%), radial-gradient(80% 50% at 100% 100%, #3b2a20 0%, transparent 70%), #1d1611; }
+  }
+  @media (prefers-reduced-transparency: reduce) { :root { --glass:none; --panel:var(--bg); } }
+  * { box-sizing:border-box; }
+  html { background:var(--backdrop); background-color:var(--bg); }
+  /* the page is a column the height of the visible screen: content scrolls in main, the nav is always the last row */
+  body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column; color:var(--fg);
+         font:16px/1.4 var(--sans); -webkit-tap-highlight-color:transparent; }
+  main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .glass { background:var(--panel); -webkit-backdrop-filter:var(--glass); backdrop-filter:var(--glass);
+           box-shadow:inset 0 0 0 1px var(--edge), 0 1px 2px var(--shade), 0 12px 32px var(--shade); }
+  .bar { flex:none; display:flex; align-items:center; gap:12px; padding:calc(12px + env(safe-area-inset-top)) 16px 10px 20px; }
+  .bar > div { flex:1; min-width:0; }
+  h1 { margin:0; font:800 20px/1.2 var(--sans); letter-spacing:-.01em; }
+  h2 { margin:0 0 10px; font:800 12px/1.3 var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .stack > h2 { margin:6px 6px -4px; }
+  .sub { margin:2px 0 0; font-size:13px; color:var(--muted); }
+  .stack > .sub { margin:0 6px; }
+  .stack { display:flex; flex-direction:column; gap:14px; padding:14px 16px 20px; }
+  .card { padding:14px; border-radius:30px; }
+  .card.rows { display:flex; flex-direction:column; gap:8px; }
+  .card.rows h2 { margin:0 4px 2px; }
+  .row { display:flex; align-items:center; gap:10px; min-height:58px; padding:6px 6px 6px 16px; border-radius:22px; background:var(--raised); }
+  .row > span { flex:1; min-width:0; }
+  .row b { display:block; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row small { display:block; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row small.late { color:var(--err); font-weight:700; }
+  .row a.edit { display:grid; place-items:center; min-width:44px; min-height:44px; font-weight:700; color:var(--muted); text-decoration:none; }
+  .group { margin:6px 4px 0; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--accent-text); }
+  input, textarea { width:100%; min-height:48px; padding:12px 16px; font:500 16px var(--sans); border-radius:999px;
+                    border:1.5px solid transparent; background:var(--raised); color:var(--fg); }
+  input::placeholder { color:var(--muted); opacity:.85; }
+  input:focus { outline:0; border-color:var(--accent); }
+  button { min-height:44px; padding:10px 18px; font:700 15px var(--sans); border:0; border-radius:999px;
+           background:var(--accent); color:var(--on-accent); cursor:pointer; }
+  button.go { box-shadow:0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
+  button.ghost { background:var(--raised); color:var(--fg); }
+  button.link { min-height:44px; padding:0 6px; background:none; color:var(--muted); text-decoration:underline; font-size:14px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .fields { display:flex; align-items:center; gap:8px; margin:0; }
+  .fields > label, .fields > input { flex:1; min-width:0; }
+  .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .chips { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -16px; padding:2px 16px; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chips button { flex:none; min-height:44px; padding:0 16px; font-size:14px; font-weight:600; background:var(--panel); color:var(--fg);
+                  box-shadow:inset 0 0 0 1px var(--edge); }
+  .chips button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); font-weight:800; }
+  .chips:empty { display:none; }
+  .chips.wrap { flex-wrap:wrap; overflow:visible; margin:0; padding:0; }
+  /* "Buy again" and the funnel: both fold away, so the list starts near the top */
+  .list-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #usuals-btn { min-height:46px; padding:0 18px; background:var(--panel); color:var(--fg); font-weight:700; }
+  #usuals-btn[aria-expanded="true"] { background:var(--accent); color:var(--on-accent); }
+  #usuals-btn[aria-expanded="true"] span { display:inline-block; transform:rotate(180deg); }
+  .list-tools:has(+ #usuals:empty) #usuals-btn { visibility:hidden; }   /* nothing bought often yet */
+  .list-tools .filter-btn { margin-left:auto; border:0; border-radius:999px; background:var(--panel); }
+  .presets { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+  .presets button { min-height:52px; background:var(--raised); color:var(--fg); }
+  /* shopping / wish list switch */
+  .switch { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:999px; }
+  .switch button { background:none; color:var(--muted); }
+  #list-left:not(:empty)::before { content:"· "; }
+  .switch button[aria-selected="true"] { background:var(--raised); color:var(--fg); font-weight:800; box-shadow:0 1px 4px var(--shade); }
+  /* pet jobs: one pill each; tap one that isn't done to mark it */
+  .pill { width:100%; height:100%; min-height:68px; padding:10px 12px; text-align:left; border-radius:22px; background:var(--raised); color:var(--fg); }
+  .pill b, .pill small { display:block; }
+  .pill small { margin-top:2px; font-size:12px; font-weight:600; color:var(--accent-text); }
+  .pill:disabled { opacity:1; background:rgba(127,211,154,.28); box-shadow:inset 0 0 0 1px rgba(31,122,61,.3); }
+  .pill:disabled small { color:var(--fg); }
+  /* what's on the kitchen screen, with its controls: only while it isn't the dashboard */
+  #screen { flex:none; display:flex; align-items:center; gap:6px; margin:2px 12px 0; padding:6px 6px 6px 16px; border-radius:999px;
+            background:var(--bar); color:var(--on-bar); -webkit-backdrop-filter:var(--glass); backdrop-filter:var(--glass);
+            box-shadow:0 10px 28px var(--shade); }
+  #screen[hidden] { display:none; }
+  #screen > span { flex:1; min-width:0; }
+  #screen small { display:block; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; opacity:.75; }
+  #screen b { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #screen button { width:44px; padding:0; font-size:18px; background:rgba(255,255,255,.14); color:inherit; }
+  #screen button.play { background:var(--accent); color:var(--on-accent); }
+  #screen button.x { background:none; opacity:.8; }
+  /* running timers on the Timers tab */
+  .run { display:flex; align-items:center; gap:8px; min-height:64px; padding:8px 8px 8px 18px; border-radius:999px; font-weight:700;
+         background:color-mix(in srgb, var(--accent) 30%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .run span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .run b { font:700 24px var(--mono); font-variant-numeric:tabular-nums; }
+  .run button { padding:0 12px; font-size:14px; background:var(--raised); color:var(--fg); }
+  .run button.x { width:44px; padding:0; }
+  .run.done { background:var(--err); color:#fff; }
+  #running:empty { display:none; }
+  /* the gear menu */
+  dialog { width:100%; max-width:520px; margin:auto auto 0; padding:10px 16px calc(24px + env(safe-area-inset-bottom)); border:0;
+           border-radius:30px 30px 0 0; color:var(--fg); background:var(--bg); }
+  dialog::backdrop { background:rgba(15,10,6,.45); }
+  dialog header { display:flex; align-items:center; justify-content:space-between; margin:4px 4px 10px; }
+  dialog header b { font-size:18px; font-weight:800; }
+  dialog .rows { display:flex; flex-direction:column; gap:8px; }
+  .icon { display:grid; place-items:center; width:44px; height:44px; padding:0; background:var(--raised); color:var(--fg); }
+  .msg { position:fixed; left:16px; right:16px; top:calc(12px + env(safe-area-inset-top)); z-index:50; padding:14px 18px;
+         border-radius:22px; color:#fff; font-weight:600; box-shadow:0 4px 16px #0003; }
+  .msg[hidden] { display:none; }
+  .ok { background:var(--ok); } .err { background:var(--err); }
+  /* the shared timer bar and shopping list partials */
+  #timers { padding:8px 16px 0; }
+  #tab-list .shopping li:last-child { margin-bottom:0; }
+  #tab-list .clear-done { margin:10px 4px 0; color:var(--muted); }
+  #tab-list .shopping li:not(.aisle):not(.empty) { border-radius:999px; border:0; min-height:48px; }
+  #tab-list .shopping li::before { border-radius:999px; }
+  .timer { border-radius:999px !important; background:color-mix(in srgb, var(--accent) 30%, transparent) !important; }
+  /* a floating pill */
+  nav { flex:none; display:flex; gap:4px; margin:8px 16px calc(12px + env(safe-area-inset-bottom)); padding:6px; border-radius:999px; }
+  nav button { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; min-height:46px; padding:0;
+               background:none; color:var(--muted); font-size:12px; font-weight:600; }
+  nav button[aria-current="page"] { background:var(--accent); color:var(--on-accent); font-weight:800;
+                                    box-shadow:0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+  <div class="msg {{ 'ok' if ok else 'err' }}" id="msg" role="status"{{ '' if msg else ' hidden' }}>{{ msg or '' }}</div>
+  <header class="bar">
+    <div>
+      <h1>Kitchen</h1>
+      <p class="sub" id="today">&nbsp;</p>
+    </div>
+    <button type="button" class="icon glass" aria-label="Menu" aria-haspopup="dialog" onclick="document.getElementById('menu').showModal()"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+  </header>
+  <div id="screen" role="region" aria-label="On the kitchen screen" hidden>
+    <span><small id="screen-kind"></small><b id="screen-title" data-mt></b></span>
+    <button type="button" class="media" aria-label="Quieter" onclick="act('/api/media/quieter')">−</button>
+    <button type="button" class="media play" aria-label="Play or pause" onclick="act('/api/media/play-pause')">⏯</button>
+    <button type="button" class="media" aria-label="Louder" onclick="act('/api/media/louder')">+</button>
+    <button type="button" class="x" id="screen-x" aria-label="Back to the dashboard" onclick="closeScreen()">✕</button>
+  </div>
+  {% set sound = false %}{% include "_timers.html" %}
+
+  <main>
+    <section id="tab-list" data-tab="list" hidden>
+      <div class="stack">
+        <div class="switch glass" role="tablist" aria-label="Which list">
+          <button type="button" role="tab" id="show-shop" aria-selected="true" onclick="showList('shop')">Shopping <span id="list-left"></span></button>
+          <button type="button" role="tab" id="show-wish" aria-selected="false" onclick="showList('wish')">Wish list</button>
+        </div>
+        <div id="pane-shop" class="stack" style="padding:0">
+          <form class="fields" id="add-form" onsubmit="addTyped(this.item.value); return false">
+            <label><span class="vh">Add items</span><input name="item" class="glass" placeholder="Add milk, eggs…" required autocomplete="off" onfocus="loadProducts()" oninput="suggest()"></label>
+            <button type="submit" class="go" style="min-height:48px">Add</button>
+          </form>
+          <div id="suggest" class="chips" aria-label="Matching products" aria-live="polite"></div>
+          <div class="list-tools">
+            <button type="button" class="glass" id="usuals-btn" aria-expanded="false" aria-controls="usuals" onclick="toggleUsuals(this)">Buy again <span aria-hidden="true">▾</span></button>
+            <button type="button" id="filter-btn" class="filter-btn glass" aria-expanded="false" aria-controls="list-filters" aria-label="Filter the list"
+                    onclick="toggleFilters()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg><i class="fdot" hidden></i></button>
+          </div>
+          <div id="usuals" class="chips wrap" aria-label="Buy again" hidden></div>
+          <div class="card glass">{% set fold_filters = true %}{% include "_list.html" %}</div>
+        </div>
+        <div id="pane-wish" class="card glass" hidden>{% set wish_form = true %}{% include "_wishes.html" %}</div>
+      </div>
+    </section>
+
+    <section id="tab-today" data-tab="today">
+      <div class="stack">
+        <form class="card glass" method="post" action="/api/send" data-inplace>
+          <div class="fields">
+            <label><span class="vh">Link to show on the kitchen screen</span><input name="text" inputmode="url" placeholder="Paste a recipe or YouTube link" required autocomplete="off"></label>
+            <button type="submit" class="go" style="min-height:48px">Show</button>
+          </div>
+          <button type="submit" class="link" formaction="/api/wishes/link">Save it to the wish list instead</button>
+        </form>
+
+        <div class="card glass rows" id="note">
+          <h2>Notes{% if notes %} · {{ notes|length }}{% endif %}</h2>
+          {% for n in notes %}
+          <form class="row" method="post" action="/api/notes/{{ n.id }}/done" data-inplace>
+            <span><b data-mt>{{ n.text }}</b><small{% if n.date != today %} class="late"{% endif %}>{{ n.by }} · {{ 'due today' if n.date == today else 'overdue' }}</small></span>
+            <button type="submit">Done</button>
+          </form>
+          {% endfor %}
+          <form class="fields" method="post" action="/api/notes" data-inplace>
+            <label><span class="vh">New note, shows on the kitchen screen until done</span><input name="text" placeholder="Add a note for today" maxlength="140" required></label>
+            <button type="submit" class="ghost" style="min-height:48px">Add</button>
+          </form>
+        </div>
+
+        {% for p in pets %}
+        <div class="card glass"{% if loop.first %} id="cats"{% endif %}>
+          <h2 data-mt>{{ p.name }} · {{ p.jobs|selectattr('done')|list|length }} of {{ p.jobs|length }} done</h2>
+          <div class="presets">
+            {% for f in p.jobs %}
+            <form method="post" action="/api/cats/{{ f.id }}/done" data-inplace>
+              <button class="pill" type="submit"{{ ' disabled' if f.done }}><b data-mt>{{ f.name }}</b><small>{{ f.verb|capitalize ~ ' at ' ~ f.done if f.done else 'Due ' ~ (f.due_hour % 12 or 12) ~ ('am' if f.due_hour < 12 else 'pm') }}</small></button>
+            </form>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section id="tab-recipes" data-tab="recipes" hidden>
+      <div class="stack">
+        <div class="fields">
+          <label><span class="vh">Search our recipes</span><input type="search" class="glass" id="find" placeholder="Search our recipes" autocomplete="off" oninput="filterRecipes()"></label>
+          {% if master %}<button type="button" class="ghost glass" style="min-height:48px" aria-label="Photo of a recipe" onclick="document.getElementById('photos').click()">Photo</button>{% endif %}
+        </div>
+        {% if master %}
+        <input id="photos" type="file" accept="image/*" multiple hidden onchange="photoRecipe(this)">
+        <p class="sub" id="photo-status" role="status" hidden></p>
+        {% endif %}
+        <div class="chips" aria-label="Show only">
+          {% set ns = namespace(n=0) %}{% for meat, carbs in groups %}{% for carb, cards in carbs %}{% set ns.n = ns.n + cards|length %}{% endfor %}{% endfor %}
+          <button type="button" aria-pressed="true" data-meat="" onclick="pickMeat(this)">All · {{ ns.n }}</button>
+          {% for meat, carbs in groups %}<button type="button" aria-pressed="false" data-meat="{{ meat }}" onclick="pickMeat(this)">{{ meat }}</button>{% endfor %}
+        </div>
+        {% if history %}
+        <div id="recent">
+          <h2 style="margin:0 6px 8px">Sent lately</h2>
+          <div class="chips">
+            {% for h in history[:5] %}
+            <form method="post" action="/api/send" data-inplace style="flex:none"><input type="hidden" name="url" value="{{ h.url }}"><button type="submit">{{ h.site }}</button></form>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        {% for meat, carbs in groups %}
+        <div class="card glass rows" data-group="{{ meat }}">
+          <h2>{{ meat }}</h2>
+          {% for carb, cards in carbs %}
+          <p class="group">{{ carb }}</p>
+          {% for c in cards %}
+          <form class="row" method="post" action="/api/send" data-inplace data-title="{{ c.title|lower }}">
+            <input type="hidden" name="url" value="{{ c.url }}">
+            <span><b data-mt>{{ c.title }}</b><small>{{ [c.time, ('serves ' ~ c.serves) if c.serves] | select | join(' · ') }}</small></span>
+            {% if master %}<a class="edit" href="{{ c.url | replace(cards_url, '/recipes/') }}/edit" aria-label="Edit {{ c.title }}">Edit</a>{% endif %}
+            <button type="submit">Cook</button>
+          </form>
+          {% endfor %}
+          {% endfor %}
+        </div>
+        {% endfor %}
+        <p class="sub" id="no-match" hidden>No recipe has that name.</p>
+      </div>
+    </section>
+
+    <section id="tab-timers" data-tab="timers" hidden>
+      <div class="stack">
+        <div id="running" class="stack" style="padding:0; gap:8px" aria-label="Running timers" aria-live="polite"></div>
+        <form class="card glass" onsubmit="startTimer(this.minutes.value, this.tname.value); this.reset(); return false">
+          <h2>Start one · rings on the kitchen screen</h2>
+          <label><span class="vh">Timer name (optional)</span><input name="tname" placeholder="Name it (optional), e.g. Rice" maxlength="40"></label>
+          <div class="presets" style="margin-top:10px">
+            {% for m in [1, 3, 5, 10, 15, 20, 30, 45, 60] %}<button type="button" onclick="startTimer({{ m }}, this.form.tname.value); this.form.reset()">{{ m }} min</button>{% endfor %}
+          </div>
+          <div class="fields" style="margin-top:10px">
+            <label><span class="vh">Other minutes</span><input name="minutes" type="number" inputmode="decimal" min="0.5" max="720" step="0.5" placeholder="Other: minutes"></label>
+            <button type="submit" class="go" style="min-height:48px">Start</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <nav class="glass" aria-label="Sections">
+    <button type="button" data-go="list"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6 H20 M10 12 H20 M10 18 H20 M4 6 L5.5 7.5 L7.5 5 M4 12 L5.5 13.5 L7.5 11 M4.5 18 H6.5"/></svg>List</button>
+    <button type="button" data-go="today"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 L12 4 L21 11 M6 9.5 V20 H18 V9.5"/></svg>Today</button>
+    <button type="button" data-go="recipes"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5 C 10 4.8, 6.5 4.5, 4 5.5 V19 C 6.5 18, 10 18.3, 12 20 C 14 18.3, 17.5 18, 20 19 V5.5 C 17.5 4.5, 14 4.8, 12 6.5 Z M12 6.5 V20"/></svg>Recipes</button>
+    <button type="button" data-go="timers"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 a8 8 0 1 1 0 -16 a8 8 0 1 1 0 16 Z M12 9 V13 L15 15 M9 2 H15"/></svg>Timers</button>
+  </nav>
+
+  <dialog id="menu" aria-label="Menu">
+    <header><b>Kitchen</b><button type="button" class="icon" aria-label="Close" onclick="this.closest('dialog').close()">✕</button></header>
+    <div class="rows">
+      <div class="row">
+        <span><b>Language</b><small>English or Spanish, on this phone</small></span>
+        <button class="ghost" type="button" id="lang-btn" onclick="toggleLang()" style="background:var(--panel)"></button>
+      </div>
+      {% if mac_sound %}
+      <form class="row" method="post" action="/api/sound/{{ 'mac' if mac_sound == 'screen' else 'screen' }}">
+        <span><b>Sound</b><small>Comes from the {{ 'kitchen screen' if mac_sound == 'screen' else 'Mac speakers' }}</small></span>
+        <button class="ghost" type="submit" style="background:var(--panel)">{{ 'Use the Mac' if mac_sound == 'screen' else 'Use the screen' }}</button>
+      </form>
+      {% endif %}
+      <div class="row">
+        <span><b>How to</b><small>Guide to the kitchen screen and this page</small></span>
+        <button class="ghost" type="button" onclick="location.href='/howto'" style="background:var(--panel)">Open</button>
+      </div>
+      {% if master %}
+      <div class="row">
+        <span><b>Settings</b><small>Home, people, pets, kids, news and bins</small></span>
+        <button class="ghost" type="button" onclick="location.href='/settings'" style="background:var(--panel)">Open</button>
+      </div>
+      <form class="row" id="update" method="post" action="/api/update">
+        <span><b>Update kitchen</b><small>Get the latest version from GitHub</small></span>
+        <button class="ghost" type="submit" style="background:var(--panel)">Update</button>
+      </form>
+      {% endif %}
+    </div>
+  </dialog>
+
+<script>
+  let products = [];   // Grocy's product names; none without Grocy, and then there are no suggestions
+  const addBox = () => document.querySelector('#add-form [name=item]');
+  async function loadProducts() {
+    try { products = (await (await fetch('/api/products')).json()).products; suggest(); } catch (e) {}
+  }
+  // emoji don't count when matching: only letters, numbers and spaces
+  const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}&' -]/gu, '').replace(/\s+/g, ' ').trim();
+  function suggest() {   // for the item being typed: the part after the last comma
+    const parts = addBox().value.split(','), typed = parts.pop().trim(), want = plain(typed);
+    const found = want.length < 2 ? [] : products.filter(p => want.split(' ').every(w => plain(p).includes(w)))
+      .sort((a, b) => plain(b).startsWith(want) - plain(a).startsWith(want)).slice(0, 8);
+    const isNew = want.length >= 2 && products.length && !products.some(p => plain(p) === want);
+    document.getElementById('suggest').innerHTML =
+      found.map(p => `<button type="button" data-item="${esc(p)}" onclick="pick(this.dataset.item)">${esc(p)}</button>`).join('') +
+      (isNew ? `<button type="button" data-item="${esc(typed)}" onclick="pick(this.dataset.item)">＋ ${esc(typed)} <small>new product</small></button>` : '');
+  }
+  function pick(name) {   // takes the place of what was being typed, and adds the lot
+    const parts = addBox().value.split(',');
+    parts.pop();
+    addTyped([...parts, name].join(','));
+  }
+  async function addTyped(text) {
+    document.getElementById('add-form').reset();
+    document.getElementById('suggest').innerHTML = '';
+    await post('/api/list', {item: text, new_product: true});
+    loadList();
+  }
+
+  // ---- tabs: List, Today, Recipes, Timers ----
+  const TABS = ['list', 'today', 'recipes', 'timers'];
+  function go(tab) {
+    document.querySelectorAll('[data-tab]').forEach(s => s.hidden = s.dataset.tab !== tab);
+    document.querySelectorAll('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === tab ? 'page' : 'false'));
+    try { sessionStorage.setItem('tab', tab); } catch (e) {}
+    history.replaceState(null, '', location.pathname + '#' + tab);  // also drops ?msg= so a refresh doesn't repeat it
+    document.getElementById('timers').hidden = tab === 'timers';   // the Timers tab shows them big instead
+    document.querySelector('main').scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  function toggleUsuals(btn) {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    document.getElementById('usuals').hidden = !open;
+  }
+  function showList(which) {
+    for (const w of ['shop', 'wish']) {
+      document.getElementById('pane-' + w).hidden = w !== which;
+      document.getElementById('show-' + w).setAttribute('aria-selected', String(w === which));
+    }
+    try { sessionStorage.setItem('list', which); } catch (e) {}
+  }
+  // after a form without JavaScript, the server sends us back with an anchor (#cats, #note, #wishes…);
+  // otherwise stay on the tab we were on. "home" is the old name of Today.
+  let saved = null, savedList = null;
+  try { saved = sessionStorage.getItem('tab'); savedList = sessionStorage.getItem('list'); } catch (e) {}
+  const hash = location.hash.slice(1);
+  const TODAY = ['home', 'cats', 'note', 'media', 'update'];
+  showList(hash === 'wishes' || (hash !== 'list' && savedList === 'wish') ? 'wish' : 'shop');
+  go(TODAY.includes(hash) ? 'today' : hash === 'wishes' ? 'list' : TABS.includes(hash) ? hash : TABS.includes(saved) ? saved : 'list');
+  if (hash === 'update') document.getElementById('menu').showModal();
+
+  // ---- messages, and forms that update the page in place instead of reloading it ----
+  const msg = document.getElementById('msg');
+  let msgTimer = null;
+  function say(text, ok) {
+    msg.textContent = text; msg.className = 'msg ' + (ok ? 'ok' : 'err'); msg.hidden = false;
+    clearTimeout(msgTimer); msgTimer = setTimeout(() => msg.hidden = true, 4000);
+  }
+  if (!msg.hidden) msgTimer = setTimeout(() => msg.hidden = true, 4000);
+  async function act(url, body) {   // a POST that answers {ok, message}
+    try {
+      const r = await fetch(url, {method: 'POST', headers: {Accept: 'application/json'}, body});
+      const d = await r.json();
+      say(d.message, d.ok);
+      return d.ok;
+    } catch (e) { say('Couldn’t reach the kitchen. Try again.', false); return false; }
+  }
+  async function refresh(section) {   // redraw one tab from the server, keeping the scroll where it is
+    try {
+      const page = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html');
+      document.getElementById(section).innerHTML = page.getElementById(section).innerHTML;
+    } catch (e) {}
+  }
+  document.addEventListener('submit', async e => {
+    const form = e.target;
+    if (!form.matches('[data-inplace]')) return;
+    e.preventDefault();
+    const url = (e.submitter && e.submitter.getAttribute('formaction')) || form.getAttribute('action');
+    form.querySelectorAll('button').forEach(b => b.disabled = true);
+    const ok = await act(url, new FormData(form));
+    form.querySelectorAll('button').forEach(b => b.disabled = false);
+    if (ok && form.querySelector('input:not([type=hidden])')) form.reset();
+    const tab = form.closest('[data-tab]').id;
+    if (tab === 'tab-today' && url !== '/api/send') refresh(tab);
+    if (url === '/api/send') pollScreen();
+    if (url === '/api/wishes/link' && typeof loadWishes === 'function') loadWishes();
+  });
+
+  // ---- what's on the kitchen screen ----
+  let screenKind = '';
+  async function pollScreen() {
+    try {
+      const d = await (await fetch('/api/screen')).json();
+      screenKind = d.kind;
+      const bar = document.getElementById('screen');
+      bar.hidden = !['video', 'recipe', 'page'].includes(d.kind);
+      document.getElementById('screen-kind').textContent = {video: 'On screen · video', recipe: 'On screen · recipe', page: 'On screen'}[d.kind] || '';
+      document.getElementById('screen-title').textContent = d.title;
+      bar.querySelectorAll('.media').forEach(b => b.hidden = d.kind === 'recipe');
+      document.getElementById('screen-x').setAttribute('aria-label', d.kind === 'video' ? 'Close the video' : 'Back to the dashboard');
+    } catch (e) {}
+  }
+  async function closeScreen() {
+    await act(screenKind === 'video' ? '/api/video/close' : '/api/home');
+    pollScreen();
+  }
+  pollScreen();
+  setInterval(pollScreen, 5000);
+
+  // ---- recipes: search and the meat filter ----
+  let meat = '';
+  function pickMeat(btn) {
+    meat = btn.dataset.meat;
+    btn.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    filterRecipes();
+  }
+  function filterRecipes() {
+    const want = plain(document.getElementById('find').value);
+    let shown = 0;
+    document.querySelectorAll('[data-group]').forEach(g => {
+      let any = 0;
+      g.querySelectorAll('[data-title]').forEach(r => {
+        r.hidden = (meat && g.dataset.group !== meat) || !plain(r.dataset.title).includes(want);
+        any += !r.hidden;
+      });
+      g.querySelectorAll('.group').forEach(p => {   // a carb heading with nothing under it goes too
+        let n = p.nextElementSibling, has = false;
+        while (n && !n.matches('.group')) { has = has || !n.hidden; n = n.nextElementSibling; }
+        p.hidden = !has;
+      });
+      g.hidden = !any; shown += any;
+    });
+    const recent = document.getElementById('recent');
+    if (recent) recent.hidden = !!(want || meat);
+    document.getElementById('no-match').hidden = !!shown;
+  }
+
+  // ---- timers: the running ones, big, with +1 min ----
+  function renderRunning() {
+    document.getElementById('running').innerHTML = timerData.map(t => `<div class="run ${left(t) ? '' : 'done'}">
+      <span>${esc(t.name)}</span><b>${fmt(left(t))}</b>
+      ${left(t) ? `<button type="button" onclick="post('/api/timers/${t.id}/add').then(pollTimers)">+1 min</button>` : ''}
+      <button type="button" class="x" aria-label="Cancel ${esc(t.name)}" onclick="cancelTimer(${t.id})">✕</button></div>`).join('');
+  }
+  setInterval(renderRunning, 1000);
+
+  async function shrink(file) {   // phone photos are 5-10 MB; 2000px keeps small print readable, and decoding applies the photo's rotation tag
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+    const c = Object.assign(document.createElement('canvas'), {width: img.width * k, height: img.height * k});
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return new Promise(done => c.toBlob(done, 'image/jpeg', 0.85));
+  }
+  async function photoRecipe(input) {
+    const status = document.getElementById('photo-status');
+    const files = [...input.files].slice(0, 4);
+    if (!files.length) return;
+    status.hidden = false;
+    status.textContent = 'Reading the recipe… this takes about a minute.';
+    try {
+      const form = new FormData();
+      for (const f of files) form.append('photos', await shrink(f), 'photo.jpg');
+      const r = await fetch('/api/recipe/photo', {method: 'POST', headers: {Accept: 'application/json'}, body: form});
+      const d = await r.json();
+      status.textContent = d.message + ' ';
+      if (d.ok) {   // photos are never read 100%: straight to the editor to check it
+        const edit = Object.assign(document.createElement('a'), {href: new URL(d.url).pathname + '/edit', textContent: 'Check and edit the card ›'});
+        edit.style.cssText = 'color:var(--accent-text);font-weight:700';
+        status.append(edit);
+      }
+    } catch (e) { status.textContent = 'Couldn’t send the photo. Try again.'; }
+    input.value = '';
+  }
+
+  const today = new Date().toLocaleDateString(LOCALE, {weekday: 'short', day: 'numeric', month: 'short'});
+  const todayEl = document.getElementById('today');
+  todayEl.textContent = today;
+  fetch('/api/info').then(r => r.json())
+    .then(d => { if (d.weather) todayEl.textContent = `${today} · ${d.weather.temp}° ${d.weather.sky}`.trim(); })
+    .catch(() => {});
+</script>
+</body>
+</html>

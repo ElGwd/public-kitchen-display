@@ -1,0 +1,25 @@
+#!/bin/bash
+# Back up Home Assistant (if it's on this Pi) and the kitchen display to the private GitHub repo kitchen-backups.
+# Runs as root nightly from /etc/cron.d/kitchen-backup (some HA files are root-only); git runs as the user.
+# Restore: clone the repo, copy homeassistant/ to ~/homeassistant, kitchen-data/ to ~/.local/share/kitchen-display,
+# kitchen-display.conf to /etc/. Log: journalctl -t kitchen-backup
+set -euo pipefail
+exec > >(logger -t kitchen-backup) 2>&1
+user=${1:?usage: kitchen-backup USER}
+home=$(getent passwd "$user" | cut -d: -f6)
+repo=$home/kitchen-backups
+
+# history database, logs and caches are big, binary and rebuildable, so they stay out of git
+[ -d "$home/homeassistant" ] && rsync -a --delete --exclude='home-assistant_v2.db*' --exclude='*.log*' --exclude='.ha_run.lock' \
+  --exclude='.cache/' --exclude='deps/' --exclude='tts/' --exclude='backups/' \
+  "$home/homeassistant/" "$repo/homeassistant/"   # skipped when HA isn't on this Pi
+rsync -a --delete --exclude='*.tmp' "$home/.local/share/kitchen-display/" "$repo/kitchen-data/"
+cp /etc/kitchen-display.conf "$repo/"
+chown -R "$user": "$repo"
+
+g() { sudo -H -u "$user" git -C "$repo" "$@"; }   # git runs as you, never as root
+g add -A
+g diff --cached --quiet && { echo "no changes"; exit 0; }
+g commit -q -m "Backup $(date '+%Y-%m-%d %H:%M')"
+g push -q origin HEAD
+echo "backed up $(g log -1 --format=%h)"

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Pull the latest code and restart the app. Run as root by `kitchen update`; install.sh allows exactly this
+# script without a password so the phone page's "Update kitchen" button works. Log: journalctl -t kitchen-update
+set -euo pipefail
+exec > >(logger -t kitchen-update) 2>&1
+user=${SUDO_USER:?run this with sudo}
+home=$(getent passwd "$user" | cut -d: -f6)
+repo=$home/kitchen-display
+sudo -H -u "$user" git -C "$repo" pull --ff-only   # git runs as you, never as root
+cp -r "$repo/app" "$repo/kiosk.sh" /opt/kitchen-display/
+sudo -u "$user" cp -n "$repo"/recipes/*.html "$home/.local/share/kitchen-display/recipes/"   # new cards; -n keeps ones edited on the Pi
+chmod -R a+rX /opt/kitchen-display
+chmod +x /opt/kitchen-display/kiosk.sh
+systemctl restart kitchen-display
+echo "updated to $(sudo -u "$user" git -C "$repo" log -1 --format='%h %s')"

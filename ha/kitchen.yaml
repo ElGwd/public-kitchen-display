@@ -1,0 +1,241 @@
+# Home Assistant package for the kitchen display; install-ha.sh copies it to ~/homeassistant/packages/.
+# Scanning an HA NFC tag (Settings → Tags) with the id the kitchen's Settings page shows for a pet job (job-<id>;
+# the older cat-wet, cat-dry and cat-litter still work) marks it done on the kitchen screen, logged as the HA person
+# who scanned it, and the phone gets the kitchen's reply, e.g. "Wet food was already fed at 7:10am. Don't feed again."
+# A note sticker's tag (note-<id>) puts its note on the screen the same way.
+# Each person's Local Calendar (Settings → Devices & services → Add → Local Calendar) is sent to the kitchen screen,
+# and the kitchen asks HA to remind that person's phone the evening before and an hour before an event.
+# Share → Home Assistant from any app (Chrome, YouTube, TikTok...) sends the link to the kitchen screen the same way
+# as the phone page, and the phone gets the reply, e.g. "Recipe sent — showing the clean view ✓".
+rest_command:
+  kitchen_tag:
+    url: "http://kitchen.local/api/tag"
+    method: post
+    headers:
+      Accept: application/json
+      X-Kitchen-Key: !secret kitchen_key
+    content_type: application/json
+    payload: '{{ {"tag": tag, "by": by} | to_json }}'
+
+  kitchen_calendar:
+    url: "http://kitchen.local/api/calendar/ha"
+    method: post
+    headers:
+      Accept: application/json
+      X-Kitchen-Key: !secret kitchen_key
+    content_type: application/json
+    payload: '{{ {"calendars": calendars} | to_json }}'
+    timeout: 20
+
+  kitchen_send:
+    url: "http://kitchen.local/api/send"
+    method: post
+    headers:
+      Accept: application/json
+      X-Kitchen-Key: !secret kitchen_key
+    content_type: application/json
+    payload: '{{ {"text": text} | to_json }}'
+    timeout: 30   # fetching a recipe page can take ~10 s before the screen switches
+
+  kitchen_drives:
+    url: "http://kitchen.local/api/drives/ha"
+    method: post
+    headers:
+      Accept: application/json
+      X-Kitchen-Key: !secret kitchen_key
+    content_type: application/json
+    payload: '{{ {"drives": drives} | to_json }}'
+
+  kitchen_list_sync:
+    url: "http://kitchen.local/api/list/ha"
+    method: post
+    headers:
+      Accept: application/json
+      X-Kitchen-Key: !secret kitchen_key
+    content_type: application/json
+    payload: '{{ {"items": items} | to_json }}'
+
+automation:
+  # Shopping list: HA's "Shopping list" (add it once in Settings → Devices & services → Add integration) and the
+  # kitchen's list are kept the same. After a change on either side, HA sends its whole list to the kitchen; the
+  # kitchen takes HA's changes and answers with the to-do actions HA must run to catch up (sync_with_ha in app.py).
+  - id: kitchen_shopping_list
+    alias: Kitchen shopping list sync
+    mode: queued
+    max: 2                 # one running, one waiting to check the result; more would only repeat that check
+    max_exceeded: silent
+    triggers:
+      - trigger: event
+        event_type: shopping_list_updated
+      - trigger: state
+        entity_id: todo.shopping_list
+      - trigger: webhook     # the kitchen calls this when its list changes
+        webhook_id: kitchen-shopping-list
+        allowed_methods: [POST]
+        local_only: true
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: todo.get_items
+        target:
+          entity_id: todo.shopping_list
+        data:
+          status: [needs_action, completed]
+        response_variable: ha
+      - action: rest_command.kitchen_list_sync
+        data:
+          items: "{{ ha['todo.shopping_list']['items'] }}"
+        response_variable: kitchen
+      - repeat:
+          for_each: "{{ kitchen.content.todo | default([]) }}"
+          sequence:
+            - action: "todo.{{ repeat.item.service }}"
+              target:
+                entity_id: todo.shopping_list
+              data: "{{ repeat.item.data }}"
+              continue_on_error: true
+
+  - id: kitchen_drives
+    alias: Kitchen drive times
+    # each Waze Travel Time sensor, named after the person ("Sam drive"), to the kitchen's drive tiles. The kitchen
+    # shows Waze's minutes and road, and keeps TomTom's map, usual time and hold-ups.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          ids: "{{ integration_entities('waze_travel_time') | select('match', 'sensor\\.') | list }}"
+      - condition: template
+        value_template: "{{ ids | count > 0 }}"
+      - action: rest_command.kitchen_drives
+        data:
+          drives: >-
+            {%- set ns = namespace(out=[]) -%}
+            {%- for id in ids -%}
+              {%- set ns.out = ns.out + [{'name': state_attr(id, 'friendly_name') or id, 'minutes': states(id),
+                                          'via': state_attr(id, 'route') or ''}] -%}
+            {%- endfor -%}
+            {{- ns.out -}}
+
+  - id: kitchen_calendar
+    alias: Kitchen calendar
+    # every calendar in HA (one per person), the next two months, to the kitchen screen; yearly birthdays come expanded
+    mode: queued
+    max: 2
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern     # HA has no "event added" trigger, so a new event shows within 5 minutes
+        minutes: "/5"
+      - trigger: homeassistant
+        event: start
+      - trigger: webhook          # the kitchen calls this when someone opens its calendar
+        webhook_id: kitchen-calendar
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - variables:
+          ids: "{{ states.calendar | map(attribute='entity_id') | list }}"
+      - condition: template
+        value_template: "{{ ids | count > 0 }}"
+      - action: calendar.get_events
+        target:
+          entity_id: "{{ ids }}"
+        data:
+          start_date_time: "{{ today_at() }}"
+          duration:
+            days: 62
+        response_variable: found
+      - action: rest_command.kitchen_calendar
+        data:
+          # whitespace trimmed ({%- -%}) so HA reads the result back as a list, not as text
+          calendars: >-
+            {%- set ns = namespace(out=[]) -%}
+            {%- for id in ids -%}
+              {%- set ns.out = ns.out + [{'id': id, 'name': state_attr(id, 'friendly_name') or id,
+                                          'events': found[id].events if id in found else []}] -%}
+            {%- endfor -%}
+            {{- ns.out -}}
+
+  - id: kitchen_reminders
+    alias: Kitchen calendar reminders
+    # the kitchen decides when a reminder is due and sends {"people": [names] (empty: everyone), "title", "message"};
+    # each named HA person (matched by name, as the calendars are named) gets it on their phone
+    mode: queued
+    triggers:
+      - trigger: webhook
+        webhook_id: kitchen-notify
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - variables:
+          # whitespace trimmed ({%- -%}) so HA reads the result back as a list, not as text
+          phones: >-
+            {%- set wanted = (trigger.json.people or []) | map('lower') | list -%}
+            {%- set ns = namespace(out=[]) -%}
+            {%- for p in states.person if not wanted or p.name | lower in wanted -%}
+              {%- set trackers = p.attributes.device_trackers | default([]) -%}
+              {%- set dev = device_id(trackers[0]) if trackers else none -%}
+              {%- if dev and device_attr(dev, 'name') -%}{%- set ns.out = ns.out + [device_attr(dev, 'name') | slugify] -%}{%- endif -%}
+            {%- endfor -%}
+            {{- ns.out -}}
+      - repeat:
+          for_each: "{{ phones }}"
+          sequence:
+            # shortcut: assumes the phone's notify action is named after its device, as the HA app sets up by default
+            - action: "notify.mobile_app_{{ repeat.item }}"
+              data:
+                title: "{{ trigger.json.title }}"
+                message: "{{ trigger.json.message }}"
+              continue_on_error: true
+
+  - id: kitchen_tags
+    alias: Kitchen tags
+    mode: queued
+    # any tag whose id starts with job- (or the older cat-) or note-: the kitchen's Settings page lists each one's id
+    triggers:
+      - trigger: event
+        event_type: tag_scanned
+    conditions:
+      - "{{ trigger.event.data.tag_id.split('-')[0] in ['job', 'cat', 'note'] }}"
+    actions:
+      - action: rest_command.kitchen_tag
+        data:
+          tag: "{{ trigger.event.data.tag_id }}"
+          by: >-
+            {{ states.person | selectattr('attributes.user_id', 'eq', trigger.event.context.user_id)
+               | map(attribute='name') | first | default('') }}
+        response_variable: kitchen
+      # shortcut: assumes the phone's notify action is named after its device, as the HA app sets up by default
+      - action: "notify.mobile_app_{{ device_attr(trigger.event.data.device_id, 'name') | slugify }}"
+        data:
+          message: "{{ kitchen.content.message | default('Could not reach the kitchen screen.') }}"
+
+  - id: kitchen_share
+    alias: Kitchen share to screen
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: mobile_app.share
+    actions:
+      - action: rest_command.kitchen_send
+        data:
+          # apps share either a url or text like "Try this! https://..."; the kitchen finds the link in either
+          text: "{{ trigger.event.data.url or trigger.event.data.text or '' }}"
+        response_variable: kitchen
+      # the share event has no device_id: find the phone from the HA user who shared → their person's phone
+      - variables:
+          phone: >-
+            {% set p = states.person | selectattr('attributes.user_id', 'eq', trigger.event.context.user_id) | list %}
+            {% set trackers = p[0].attributes.device_trackers if p else [] %}
+            {% set dev = trigger.event.data.device_id or (device_id(trackers[0]) if trackers else none) %}
+            {{ (device_attr(dev, 'name') or '') | slugify if dev else '' }}
+      - if: "{{ phone != '' }}"
+        then:
+          # shortcut: assumes the notify action is named after the device, as the HA app sets up by default
+          - action: "notify.mobile_app_{{ phone }}"
+            data:
+              message: "{{ kitchen.content.message | default('Could not reach the kitchen screen.') }}"

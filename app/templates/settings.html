@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings</title>
+<script src="/static/lang.js"></script>
+<meta name="theme-color" content="#efe6dc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1611" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  /* the phone page's colours (send.html), solid: warm glass without the glass */
+  :root { --bg:#efe6dc; --panel:#fffaf4; --raised:#f6eee5; --edge:#e6d9cb; --fg:#12161d; --muted:#434b58; --accent:#ffb648;
+          --on-accent:#2b1a02; --ok:#1f7a3d; --err:#a3321f; --sans:"Plus Jakarta Sans", system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1d1611; --panel:#2a201a; --raised:#352a22; --edge:#43362c; --fg:#faf3ec; --muted:#d9cbbd; --accent:#ffbf5e;
+            --on-accent:#2b1a02; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding-bottom:100px; background:var(--bg); color:var(--fg); font:16px/1.4 var(--sans); -webkit-tap-highlight-color:transparent; }
+  .bar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px; padding:calc(12px + env(safe-area-inset-top)) 16px 12px;
+         background:var(--panel); border-bottom:1.5px solid var(--edge); }
+  h1 { margin:0; font:800 20px/1.2 var(--sans); }
+  main { display:flex; flex-direction:column; gap:14px; max-width:640px; margin:0 auto; padding:16px; }
+  .card { border-radius:24px; background:var(--panel); border:1.5px solid var(--edge); }
+  .card > .body { padding:0 16px 16px; }
+  .hint { margin:0 0 12px; font-size:13px; color:var(--muted); }
+  /* every section, and every person, pet, job, kid and note in one, is a one-line row until tapped open */
+  .fold { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:14px 16px; text-align:left;
+          background:none; color:var(--fg); border-radius:24px; }
+  .fold > span { flex:1; min-width:0; }
+  .fold b { display:block; font-size:17px; font-weight:800; }
+  .fold small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:500; color:var(--muted); }
+  .fold::after { content:'›'; flex:none; font-size:24px; line-height:1; color:var(--muted); transition:transform .15s; }
+  .fold[aria-expanded="true"]::after { transform:rotate(90deg); }
+  .item > .fold { min-height:52px; padding:10px 12px; border-radius:16px; }
+  .item > .fold b { font-size:16px; font-weight:700; }
+  .item > .body { display:flex; flex-direction:column; gap:10px; padding:0 12px 12px; }
+  .item { margin-top:8px; border-radius:16px; background:var(--raised); }
+  .place { display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:16px; background:var(--raised); }
+  .item .place { background:var(--panel); }
+  .item .item { background:var(--panel); }
+  .fields { display:flex; gap:8px; align-items:flex-end; }
+  .fields > * { flex:1; min-width:0; }
+  .fields > .narrow { flex:0 0 96px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  input, select { width:100%; min-height:46px; padding:10px 12px; font:500 16px var(--sans); border-radius:14px;
+                  border:1.5px solid var(--edge); background:var(--panel); color:var(--fg); }
+  .item .item input, .item .item select { background:var(--raised); }
+  input:focus, select:focus { outline:0; border-color:var(--accent); }
+  button { min-height:44px; padding:10px 16px; font:700 15px var(--sans); border:0; border-radius:14px;
+           background:var(--accent); color:var(--on-accent); cursor:pointer; }
+  button.ghost { background:var(--raised); color:var(--fg); border:1.5px solid var(--edge); }
+  button.remove { align-self:flex-start; background:none; color:var(--err); border:0; padding:10px 4px; }
+  .add { margin-top:10px; width:100%; }
+  .chosen { font-weight:700; }
+  .chosen small { display:block; font-weight:500; color:var(--muted); }
+  .results { display:flex; flex-direction:column; gap:6px; }
+  .results button { text-align:left; background:var(--panel); color:var(--fg); border:1.5px solid var(--edge); }
+  .save { position:fixed; left:16px; right:16px; bottom:calc(14px + env(safe-area-inset-bottom)); max-width:608px; margin:0 auto;
+          min-height:54px; font-size:17px; box-shadow:0 8px 24px #0004; }
+  .msg { position:fixed; left:16px; right:16px; top:calc(12px + env(safe-area-inset-top)); z-index:50; padding:14px 18px;
+         border-radius:16px; color:#fff; font-weight:600; box-shadow:0 4px 16px #0003; }
+  .msg.ok { background:var(--ok); } .msg.err { background:var(--err); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <button class="ghost" type="button" onclick="location.href='/#home'">‹ Back</button>
+    <h1>Settings</h1>
+  </header>
+  <main id="form"></main>
+  <button class="save" type="button" onclick="saveAll()">Save</button>
+  <div class="msg" id="msg" role="status" hidden></div>
+<script>
+  const house = {{ house|tojson }}, PRESETS = {{ presets|tojson }};
+  for (const k of ['people', 'pets', 'kids', 'sticker_notes']) house[k] = house[k] || [];
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  let newsOther = false;
+  const hourName = h => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
+
+  // small DOM helpers: everything typed goes in as .value or .textContent, never as HTML
+  function el(tag, props, ...kids) {
+    const e = Object.assign(document.createElement(tag), props || {});
+    e.append(...kids.filter(k => k != null));
+    return e;
+  }
+  function field(text, value, set, attrs) {
+    const i = el('input', {value: value ?? '', ...attrs});
+    i.oninput = () => set(i.value);
+    return el('label', {className: attrs && attrs.narrow ? 'narrow' : ''}, text, i);
+  }
+  function choice(text, options, value, set) {   // options: [[value, label], ...]
+    const s = el('select', {}, ...options.map(([v, t]) => el('option', {value: v, textContent: t, selected: String(v) === String(value)})));
+    s.onchange = () => set(s.value);
+    return el('label', {}, text, s);
+  }
+  const hours = (text, value, set) => choice(text, [...Array(24).keys()].map(h => [h, hourName(h)]), value, v => set(+v));
+  const addBtn = (text, add) => el('button', {className: 'ghost add', type: 'button', textContent: text, onclick: () => { add(); draw(); }});
+
+  // a place: search by suburb or town, then tap the right one
+  function placePicker(text, current, set) {
+    const box = el('div', {className: 'place'});
+    const results = el('div', {className: 'results'});
+    const q = el('input', {placeholder: 'Suburb, or lat, lon from a map pin'});
+    const country = el('input', {value: 'AU', maxLength: 2});
+    async function search() {
+      // "-37.77, 144.91" copied from a dropped pin: the exact spot, not the suburb's middle
+      const pin = q.value.match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+      if (pin) { set({name: `Pin ${(+pin[1]).toFixed(5)}, ${(+pin[2]).toFixed(5)}`, lat: +pin[1], lon: +pin[2]}); draw(); return; }
+      results.replaceChildren(el('p', {className: 'hint', textContent: 'Searching…'}));
+      let d = {places: []};
+      try { d = await (await fetch('/api/places?' + new URLSearchParams({q: q.value, country: country.value}))).json(); } catch (e) {}
+      results.replaceChildren(...(d.places.length ? d.places.map(p => el('button', {type: 'button', textContent: p.name,
+        onclick: () => { set(p); draw(); }})) : [el('p', {className: 'hint', textContent: d.message || 'No places found. Try the suburb or town name.'})]));
+    }
+    q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+    box.append(el('div', {className: 'chosen', textContent: current && current.name ? current.name : 'Not set'},
+                  el('small', {textContent: text})),
+               el('div', {className: 'fields'}, el('label', {}, 'Search', q), el('label', {className: 'narrow'}, 'Country', country)),
+               el('button', {className: 'ghost', type: 'button', textContent: 'Search', onclick: search}), results);
+    if (current && current.name) box.append(el('button', {className: 'remove', type: 'button', textContent: 'Clear', onclick: () => { set(null); draw(); }}));
+    return box;
+  }
+
+  // what to write on an NFC sticker, or the tag id in Home Assistant; new ones get their id when saved
+  const sticker = (id, kind) => el('p', {className: 'hint', style: 'margin:0',
+    textContent: id ? `Sticker: http://${location.host}/tap/${id} · Home Assistant tag: ${kind}-${id}` : 'Save to get its sticker address.'});
+
+  // what's open: sections one at a time, rows as many as you like; kept through the reload after Save
+  let open = new Set();
+  try { open = new Set(JSON.parse(sessionStorage.getItem('settings-open')) || []); } catch (e) {}
+  function toggle(key, section) {
+    const was = open.has(key);
+    if (section) for (const k of [...open]) if (!k.includes(':')) open.delete(k);   // opening a section closes the others
+    if (was) open.delete(key); else open.add(key);
+    try { sessionStorage.setItem('settings-open', JSON.stringify([...open])); } catch (e) {}
+    draw();
+  }
+  function foldRow(key, title, summary, section) {
+    return el('button', {className: 'fold', type: 'button', onclick: () => toggle(key, section), ariaExpanded: String(open.has(key))},
+              el('span', {}, el('b', {textContent: title}), summary ? el('small', {textContent: summary}) : null));
+  }
+  function card(key, title, summary, hint, ...body) {
+    return el('section', {className: 'card'}, foldRow(key, title, summary, true),
+              open.has(key) ? el('div', {className: 'body'}, el('p', {className: 'hint', textContent: hint}), ...body) : null);
+  }
+  function row(key, title, summary, ...body) {   // a person, pet, job, kid or note inside a section
+    return el('div', {className: 'item'}, foldRow(key, title, summary), open.has(key) ? el('div', {className: 'body'}, ...body) : null);
+  }
+  const removeRow = (list, i, key) => el('button', {className: 'remove', type: 'button', textContent: 'Remove',
+    onclick: () => { list.splice(i, 1); const all = key.replace(/\d+$/, ''); for (const k of [...open]) if (k.startsWith(all)) open.delete(k); draw(); }});   // the rows after it move up: close them all
+  const addRow = (text, list, key, item) => addBtn(text, () => { list.push(item); open.add(`${key}:${list.length - 1}`); });
+  const shortDate = s => { try { return new Date(s + 'T12:00').toLocaleDateString(LOCALE, {day: 'numeric', month: 'short', year: 'numeric'}); } catch (e) { return s; } };
+  const listed = (items, none) => items.filter(Boolean).join(', ') || none;
+
+  function draw() {
+    const form = document.getElementById('form');
+    const home = house.home || {};
+    const news = house.news || {}, match = PRESETS.findIndex(p => p.feed === news.feed && (p.live || '') === (news.live || ''));
+    if (news.feed || news.live) newsOther = match < 0;   // typed by hand earlier, or just picked "Other…"
+    const preset = !house.news ? 'none' : newsOther ? 'other' : String(match);
+    const bins = house.bins || {night: 4, from_hour: 15, names: []};
+    const newsName = !house.news ? 'No news' : newsOther ? (news.name || 'Other') : PRESETS[match] ? PRESETS[match].name : 'Other';
+    form.replaceChildren(
+      card('home', 'Home', home.name || 'Not set', 'Where the kitchen is: for the weather, drive times and public holidays.',
+        placePicker('Home', home, p => { house.home = p && {name: p.name, lat: p.lat, lon: p.lon, holidays: p.holidays ?? home.holidays ?? ''}; }),
+        house.home ? field('Public holidays (country-state code, e.g. AU-VIC)', home.holidays, v => house.home.holidays = v) : null),
+
+      card('people', 'People', listed(house.people.map(p => p.name), 'Nobody yet'),
+        'Who lives here. Part of their phone’s name (e.g. Pixel, iPhone) shows who ticked a job. A birthday gets a tile in the week before it. A drive-to place adds a drive-time tile on weekday mornings.',
+        ...house.people.map((p, i) => row(`people:${i}`, p.name || 'New person',
+            [p.device && `Phone: ${p.device}`, p.born && `Born ${shortDate(p.born)}`, p.place && p.place.name && `Drive to ${p.place.name}`].filter(Boolean).join(' · '),
+          field('Name', p.name, v => p.name = v),
+          field('Part of their phone’s name', p.device, v => p.device = v),
+          field('Birthday (optional)', p.born, v => p.born = v, {type: 'date'}),
+          placePicker('Drive time to', p.place, v => { p.place = v && {name: v.name, lat: v.lat, lon: v.lon}; }),
+          removeRow(house.people, i, `people:${i}`))),
+        addRow('+ Add a person', house.people, 'people', {name: ''})),
+
+      card('pets', 'Pets', listed(house.pets.map(p => p.name && `${p.pic ? p.pic + ' ' : ''}${p.name}`), 'None'),
+        'Each pet and its daily jobs. Jobs show on the kitchen screen from their hour until someone taps them.',
+        ...house.pets.map((p, i) => row(`pets:${i}`, `${p.pic ? p.pic + ' ' : ''}${p.name || 'New pet'}`,
+            listed((p.jobs || []).map(j => j.name), 'No jobs yet'),
+          el('div', {className: 'fields'}, field('Name (e.g. Cats, Rex)', p.name, v => p.name = v),
+             field('Picture', p.pic, v => p.pic = v, {narrow: true, placeholder: '🐕'})),
+          ...(p.jobs = p.jobs || []).map((j, n) => row(`pets:${i}:job:${n}`, j.name || 'New job',
+              `From ${hourName(j.hour ?? 7)}${j.verb ? ` · ${j.verb}` : ''}`,
+            field('Job (e.g. Walk)', j.name, v => j.name = v),
+            el('div', {className: 'fields'}, hours('From', j.hour ?? 7, v => j.hour = v),
+               field('When done, it was…', j.verb, v => j.verb = v, {placeholder: 'fed, walked, cleaned'})),
+            sticker(j.id, 'job'),
+            removeRow(p.jobs, n, `pets:${i}:job:${n}`))),
+          addRow('+ Add a job', p.jobs, `pets:${i}:job`, {name: '', hour: 7, verb: 'fed'}),
+          removeRow(house.pets, i, `pets:${i}`))),
+        addRow('+ Add a pet', house.pets, 'pets', {name: '', pic: '', jobs: []})),
+
+      card('kids', 'Babies and kids', listed(house.kids.map(k => k.name || (k.due !== undefined ? 'Baby on the way' : 'A kid')), 'None'),
+        'A baby on the way shows its size each week. A kid gets a birthday tile in the week before their birthday.',
+        ...house.kids.map((k, i) => row(`kids:${i}`, k.name || (k.due !== undefined ? 'Baby on the way' : 'New kid'),
+            k.due ? `Due ${shortDate(k.due)}` : k.born ? `Born ${shortDate(k.born)}` : 'No date yet',
+          field('Name (can be blank)', k.name, v => k.name = v),
+          el('div', {className: 'fields'},
+            choice('Kind', [['due', 'On the way: due date'], ['born', 'Born: birthday']], k.due !== undefined ? 'due' : 'born',
+                   v => { const d = k.due ?? k.born; delete k.due; delete k.born; k[v] = d; }),
+            field('Date', k.due ?? k.born, v => { k[k.due !== undefined ? 'due' : 'born'] = v; }, {type: 'date'})),
+          removeRow(house.kids, i, `kids:${i}`))),
+        addRow('+ Add a baby or kid', house.kids, 'kids', {name: '', born: ''})),
+
+      card('notes', 'Note stickers', listed(house.sticker_notes.map(n => n.text), 'None'),
+        'A sticker that puts a note on the kitchen screen, e.g. on the dishwasher: tap it when it goes on.',
+        ...house.sticker_notes.map((n, i) => row(`notes:${i}`, n.text || 'New note sticker', n.id ? `/tap/${n.id}` : 'Not saved yet',
+          field('Note (e.g. Empty the dishwasher)', n.text, v => n.text = v),
+          sticker(n.id, 'note'),
+          removeRow(house.sticker_notes, i, `notes:${i}`))),
+        addRow('+ Add a note sticker', house.sticker_notes, 'notes', {text: ''})),
+
+      card('news', 'News', newsName, 'Headlines along the bottom of the kitchen screen, tap them for live news if the channel has one.',
+        choice('News source', [...PRESETS.map((p, i) => [i, p.name]), ['other', 'Other…'], ['none', 'No news']],
+               preset,
+               v => { newsOther = v === 'other'; house.news = v === 'none' ? null : newsOther ? {name: '', feed: '', live: '', channel: ''} : {...PRESETS[v]}; draw(); }),
+        preset === 'other' ? el('div', {className: 'item'}, el('div', {className: 'body', style: 'padding-top:12px'},
+          field('Name on the screen', news.name, v => house.news.name = v),
+          field('Headlines feed (RSS address)', news.feed, v => house.news.feed = v, {type: 'url', placeholder: 'https://…/rss'}),
+          field('Live page on YouTube (optional)', news.live, v => house.news.live = v, {type: 'url', placeholder: 'https://www.youtube.com/@channel/live'}),
+          field('YouTube channel id (optional, starts with UC)', news.channel, v => house.news.channel = v))) : null),
+
+      card('bins', 'Bins', (bins.names || []).length ? `${bins.names.join(', ')} · ${DAYS[bins.night]}` : 'None',
+        'A tile on bin night. With more than one bin taking turns, say a night the first one went out.',
+        field('Bins, in the order they take turns (comma between)', (bins.names || []).join(', '),
+              v => { house.bins = {...bins, names: v.split(',').map(s => s.trim()).filter(Boolean)}; }, {placeholder: 'Green, Recycling'}),
+        el('div', {className: 'fields'}, choice('Bin night', DAYS.map((d, i) => [i, d]), bins.night, v => { house.bins = {...house.bins || bins, night: +v}; }),
+           hours('Tile shows from', bins.from_hour ?? 15, v => { house.bins = {...house.bins || bins, from_hour: v}; })),
+        field('A night the first bin went out', bins.start, v => { house.bins = {...house.bins || bins, start: v}; }, {type: 'date'})),
+    );
+  }
+
+  async function saveAll() {
+    const msg = document.getElementById('msg');
+    let d = {ok: false, message: 'Couldn’t reach the kitchen. Try again.'};
+    try {
+      d = await (await fetch('/api/household', {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                                                body: JSON.stringify(house)})).json();
+    } catch (e) {}
+    msg.textContent = d.message;
+    msg.className = 'msg ' + (d.ok ? 'ok' : 'err');
+    msg.hidden = false;
+    if (d.ok) setTimeout(() => location.reload(), 1200);   // shows the ids new jobs and notes were given
+    clearTimeout(saveAll.t);
+    saveAll.t = setTimeout(() => msg.hidden = true, d.ok ? 3000 : 6000);
+  }
+  draw();
+</script>
+</body>
+</html>

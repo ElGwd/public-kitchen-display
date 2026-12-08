@@ -1,0 +1,97 @@
+{# Shared timer bar + alarm. Include with `sound` set to true on screen pages. #}
+<div id="timers"></div>
+<div id="alarm" hidden>
+  <div class="alarm-box">
+    <svg class="alarm-icon" aria-hidden="true" viewBox="0 0 120 110" width="120" height="110" fill="none" stroke="currentColor"
+         stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M28 98 Q22 54 60 50 Q98 54 92 98 Z"/><path d="M44 50 Q60 38 76 50"/><circle cx="60" cy="40" r="5"/>
+      <path d="M34 56 Q60 14 86 56"/><path d="M92 84 Q106 78 110 60"/>
+      <path d="M108 48 c-6 -6 4 -10 -2 -18" stroke-width="4"/><path d="M96 40 c-6 -6 4 -10 -2 -18" stroke-width="4"/>
+    </svg>
+    <div id="alarm-text"></div>
+    <button class="big" onclick="dismissAlarm(false)">Dismiss</button>
+    <button class="big secondary" id="alarm-back" hidden onclick="dismissAlarm(true)"></button>
+  </div>
+</div>
+<style>
+  #timers { display:flex; flex-wrap:wrap; gap:10px; }
+  #timers:empty { display:none; }
+  .timer { display:flex; align-items:center; gap:10px; padding:8px 10px 8px 16px; border-radius:16px; font-weight:600;
+           background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--fg);
+           border:1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+  .timer b { margin-left:auto; font:700 1.2em var(--mono, monospace); font-variant-numeric:tabular-nums; }
+  .timer button { all:unset; cursor:pointer; width:1.6em; height:1.6em; text-align:center; border-radius:50%;
+                  background:#0003; }
+  .timer.done { animation:flash 1s infinite; }
+  .timer.done { background:#be123c; border-color:#be123c; color:#fff; }
+  @keyframes flash { 50% { background:#fb7185; } }
+  #alarm { position:fixed; inset:0; background:#000b; display:grid; place-items:center; z-index:99; }
+  #alarm[hidden] { display:none; }
+  .alarm-box { background:var(--alert, #c92a2a); color:var(--on-alert, #fff); padding:36px 48px; border-radius:32px;
+               text-align:center; max-width:90vw; font-family:var(--sans, system-ui, sans-serif); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { transform:scale(1.03); box-shadow:0 0 0 18px #ffffff2e; } }
+  .alarm-icon { display:block; margin:0 auto; }
+  #alarm-text { font:800 2.2em/1.2 var(--sans, system-ui, sans-serif); margin:12px 0 24px; }
+  .alarm-box .big { display:block; width:100%; margin-top:12px; padding:18px 40px; font:700 1.3em var(--sans, system-ui, sans-serif);
+                    border:0; border-radius:18px; background:var(--on-alert, #fff); color:var(--alert, #c92a2a); }
+  .alarm-box .big.secondary { background:transparent; color:inherit; border:2px solid currentColor; }
+  .alarm-box .big[hidden] { display:none; }
+</style>
+<script>
+  const TIMER_SOUND = {{ 'true' if sound else 'false' }};
+  let timerData = [], timerFetched = 0, timerReturn = null, beepLoop = null, audio = null, piAlarm = false;
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const left = t => Math.max(0, Math.round(t.remaining - (Date.now() - timerFetched) / 1000));
+  const fmt = s => {
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+  };
+  const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                                          body: JSON.stringify(body || {})});
+
+  async function pollTimers() {
+    try {
+      const d = await (await fetch('/api/timers')).json();
+      timerData = d.timers; timerReturn = d.return_url; timerFetched = Date.now(); piAlarm = !!d.pi_alarm;
+      renderTimers();
+    } catch (e) { piAlarm = false; }   // app not answering: the page beeps itself
+  }
+
+  function renderTimers() {
+    document.getElementById('timers').innerHTML = timerData.map(t =>
+      `<span class="timer ${left(t) ? '' : 'done'}">${esc(t.name)} <b>${fmt(left(t))}</b>
+       <button onclick="cancelTimer(${t.id})" aria-label="Cancel timer">×</button></span>`).join('');
+    const done = timerData.filter(t => !left(t));
+    document.getElementById('alarm').hidden = !done.length;
+    if (done.length) {
+      document.getElementById('alarm-text').textContent = done.map(t => t.name).join(', ') + ' — done!';
+      const back = document.getElementById('alarm-back');
+      back.hidden = !timerReturn;
+      if (timerReturn) back.textContent = 'Back to ' + new URL(timerReturn).hostname.replace(/^www\./, '');
+      startBeep();
+    } else stopBeep();
+  }
+
+  function startBeep() {
+    if (piAlarm) return stopBeep();   // the Pi is sounding it on the screen's own speakers
+    if (!TIMER_SOUND || beepLoop) return;
+    audio = audio || new AudioContext();
+    const beep = () => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 880; g.gain.value = 0.4;
+      o.connect(g).connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + 0.35);
+    };
+    beep(); beepLoop = setInterval(beep, 900);
+  }
+  function stopBeep() { clearInterval(beepLoop); beepLoop = null; }
+
+  async function startTimer(minutes, name) { await post('/api/timers', {minutes, name}); pollTimers(); }
+  async function cancelTimer(id) { await post(`/api/timers/${id}/cancel`); pollTimers(); }
+  async function dismissAlarm(back) { stopBeep(); await post('/api/timers/dismiss', {back: back ? '1' : '0'}); pollTimers(); }
+
+  pollTimers();
+  setInterval(renderTimers, 1000);
+  setInterval(pollTimers, 3000);
+</script>
