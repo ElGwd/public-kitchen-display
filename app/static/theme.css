@@ -2,15 +2,16 @@
    Dark "espresso" (the default) and light (data-theme="light"). theme.js picks one. The phone pages use the same colours. */
 :root { --bg:#1d1611; --fg:#faf3ec; --muted:#d9cbbd; --head:#faf3ec; --panel:rgba(40,29,23,.5); --raised:rgba(255,255,255,.08);
         --edge:rgba(255,255,255,.12); --line:rgba(255,255,255,.12); --accent:#ffbf5e; --accent-text:#ffbf5e; --on-accent:#2b1a02; --alert:#ffab98; --on-alert:#2b1a02;
-        --qr:#fff; --shade:rgba(0,0,0,.45);
+        --qr:#fff; --shade:rgba(0,0,0,.45); --solid:#2a201a;
         --backdrop:radial-gradient(70% 60% at 10% 0%, #5a3b26 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #3b2a20 0%, transparent 70%), #1d1611;
         --sans:"Plus Jakarta Sans", system-ui, sans-serif; --mono:"JetBrains Mono", ui-monospace, monospace; }
 :root[data-theme="light"] { --bg:#efe6dc; --fg:#12161d; --muted:#434b58; --head:#12161d; --panel:rgba(255,255,255,.46); --raised:rgba(255,255,255,.55);
         --edge:rgba(255,255,255,.7); --line:rgba(18,22,29,.1); --accent:#ffb648; --accent-text:#8a5d05; --on-accent:#2b1a02; --alert:#a3321f; --on-alert:#fff;
-        --shade:rgba(0,0,0,.14);
+        --shade:rgba(0,0,0,.14); --solid:#fffaf4;
         --backdrop:radial-gradient(70% 60% at 10% 0%, #fff4e3 0%, transparent 70%), radial-gradient(60% 60% at 100% 100%, #e9d3bd 0%, transparent 70%), #efe6dc; }
 html { background:var(--backdrop) fixed; }
 body { background:transparent !important; }
+/* --solid: popups (weather, calendar, new notes) sit over the dashboard, so they are not see-through */
 /* glass: see-through panels with a thin inner rim and a soft shadow, instead of solid cards with a border.
    No backdrop blur: the backdrop is a smooth gradient, so blur adds nothing but work for the Pi's GPU. */
 .rail, .panel, #news, #cal > div { border:0 !important; border-radius:34px !important;
