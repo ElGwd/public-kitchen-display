@@ -31,8 +31,8 @@ This file covers setup and how each part is wired.
    Nothing about any one household is in the code: a new kitchen starts empty and shows only what you set.
 
 The dashboard then shows: time, weather (tap for the next hours), drive times on weekday mornings (tap for hold-ups),
-tiles for jobs waiting (pet jobs, bin night, notes, birthdays), **Our recipes**, the shopping list, quick timers,
-a QR code for the phone page, and news headlines along the bottom (tap for the live channel, if it has one).
+tiles for jobs waiting (pet jobs, bin night, notes, birthdays), **Our recipes**, the shopping list (the star swaps it for
+the wish list), quick timers, a QR code for the phone page (it steps aside when the left column is full), and news headlines along the bottom (tap for the live channel, if it has one).
 **⚙ Settings** on the screen switches English / Spanish and the light / dark colours.
 
 > Made in Australia: recipe cards use Australian measures and names, the place search defaults to Australia, and
@@ -140,8 +140,7 @@ the database with SQLite's backup call rather than copying the live file, and ke
 
 ### Sound on another computer (optional)
 For listening while you cook: sound over the network arrives after the picture, so lips don't match. The phone page's
-**Sound** row in the gear menu show while a "Mac speakers" output exists on
-the Pi. Volume buttons follow whichever is picked; timer alarms always play on the screen's HDMI speakers (the Pi
+gear menu has a **Sound** row while a "Mac speakers" output exists on the Pi. Volume buttons follow whichever is picked; timer alarms always play on the screen's HDMI speakers (the Pi
 plays them with `pw-play`, and the screen's page beeps instead if that can't be done). Give both computers fixed addresses.
 
 On the computer with the speakers (Linux with PipeWire, logged in to its desktop):
@@ -255,12 +254,18 @@ Each shows its sticker address. Tapping again while the note is up doesn't add i
   items on the screen or phone, then *Clear ticked items*. **✕** takes one item off (a typo, say).
   **↕** moves an item to another section of the shop, and it goes there from then on. In recipe mode,
   **+** next to an ingredient or **+ All to list** adds it without the amount ("40ml soy sauce" → Soy Sauce). Things you've ticked and cleared before come back
-  as **+ Milk** buttons above the list on the phone page (the 12 you buy most, minus what's already on the list).
+  as **+ Milk** buttons behind **Buy again** on the phone page (the 12 you buy most, minus what's already on the list).
+  The funnel button (screen and phone) opens the shop and section filters.
 - **Same list in Home Assistant:** the kitchen list and HA's *Shopping list* are kept the same, both ways, so the
   list is in the HA phone app (To-do lists) and HA voice ("add eggs to my shopping list") adds to it. One-time setup:
   install `ha/kitchen.yaml` and set `HA_URL` (see [Home Assistant](#home-assistant-optional); with HA on the Pi,
   `bash install-ha.sh` does both), then in HA *Settings → Devices & services → Add integration → Shopping list*. Items are matched by name; if both sides change the same item at once,
   the kitchen's version wins. To turn it off, empty `HA_URL=` in `/etc/kitchen-display.conf` and restart.
+- **Wish list:** for things to buy later. On the phone's List tab tap **Wish list** (on the screen, the star):
+  add a name, up to two links, a price and a priority (High / Medium / Low). **Save it to the wish list instead** under
+  the Today tab's send box makes a wish from a link, taking the name and price from the shop page; a wish the page gave
+  no name or price for shows **⚑ check** until it is edited. Wishes are grouped by priority, can be moved to a section,
+  edited (✎) or removed (✕), and live in `wishes.json` in the data folder.
 - **iPhone – "Hey Siri, add to the kitchen list":** Shortcut with **Ask for Input**, then
   **Get Contents of URL** `http://kitchen.local/api/list`, POST, JSON field `item` =
   *Provided Input*. Name it "Kitchen list".
@@ -332,7 +337,7 @@ Full reinstall (also updates system packages): `cd ~/kitchen-display && git pull
 Your settings in `/etc/kitchen-display.conf` and your recipe cards are kept either way. Reboot if `kiosk.sh` changed.
 
 ## Settings
-The household (home, people, pets, kids, news, bins, note stickers) is set on the phone page: **Home → Settings**,
+The household (home, people, pets, kids, news, bins, note stickers) is set on the phone page: **gear button → Settings**,
 and kept in `~/.local/share/kitchen-display/household.json`. Keys and screen options (zoom, AirPlay name, TomTom,
 DeepL, Gemini), `HA_URL`, `GROCY_URL` and `GROCY_SHOP` are in `/etc/kitchen-display.conf`: edit, then reboot. The Grocy
 API key is the file `grocy_key` in the data folder.
@@ -344,9 +349,23 @@ Then only master phones (and the kitchen screen) can save or replace recipe card
 To make a phone a master, open `http://kitchen.local/master?key=KEY` on it once, with the key from
 `cat ~/.local/share/kitchen-display/master_key` on the Pi. Clearing the phone's browser data undoes it.
 
+## How the code is laid out
+- `app/app.py`: the Flask app: every page and `/api/...` call, the lists, timers, calendar, Grocy and HA sync.
+- `app/recipe_text.py`: pulls a recipe out of a web page (ingredients, steps, step times). No Flask, no state.
+- `app/au_measures.py`: turns US cups, ounces and names into Australian ones for recipe cards. No Flask, no state.
+- `app/templates/`: `home.html` is the kitchen screen, `send.html` the phone page, `recipe.html` recipe mode.
+  `_list.html`, `_wishes.html`, `_timers.html` and `_video.html` are shared by the screen and the phone.
+- `app/static/`: `theme.css` / `theme.js` (the "warm glass" light and dark colours), `lang.js` (Spanish).
+- `app/KITCHEN-101.md`: the everyday guide, also shown on the phone under **How to**.
+- `recipes/`: the recipe cards. `.claude/skills/recipe-card/` is the Claude Code skill that makes new ones.
+- `mcp/`, `android/`, `ha/`: the AI connector, the Android app and the Home Assistant package.
+
+`app.py` imports what it uses from the two smaller modules, so older code and tests that call `app.clean`
+or `app.au_measure` still work.
+
 ## Tests
 `python3 app/test_app.py` (Python 3.9 or newer; on Windows `python -X utf8 app/test_app.py`) and
-`node app/test_lang.js`. On the Pi the tests reach the real sound system and can switch the output: put a `wpctl`
+`node app/test_lang.js`. They pass in any time zone. On the Pi the tests reach the real sound system and can switch the output: put a `wpctl`
 that exits 1 first on `PATH` for the run.
 
 ## Troubleshooting

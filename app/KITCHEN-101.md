@@ -35,11 +35,11 @@ NOTE: The phone page operates only on the home Wi-Fi, or when Tailscale is on.
 | **Notes** tiles | Each tile shows a note that is not done. Tap the tile when the job is done. |
 | Bin tile | On the bin night, this tile tells you which bin to put out. |
 | **Our recipes** | Tap to see all the recipe cards. |
-| Shopping list | Refer to paragraph 2.5. |
+| Shopping list | Refer to paragraph 2.5. Tap the star to show the wish list (refer to paragraph 3.4). Tap the list button to show the shopping list again. |
 | **Timer** buttons | Tap **5m**, **10m**, **15m** or **30m** to start a timer. |
-| QR code | Scan the code with a phone to open the phone page. |
+| QR code | Scan the code with a phone to open the phone page. The QR code goes away when the left side is full, or when the **⚙ Settings** menu is open. |
 | Baby animal | The animal for this week of the pregnancy moves around the screen and stands on the tiles. Tap a tile and the animal goes to it. Tap the baby tile on the left to see the size and the due date. |
-| Shopping list filters | The two lists above the shopping list select one shop or one section (refer to paragraph 2.5). |
+| Funnel button | Tap the funnel to show the filters for one shop or one section (refer to paragraph 2.5). |
 | Sound button | This button shows only when a Bluetooth speaker is connected. Tap it to move the sound between the screen and the speaker. |
 | Headline | The bottom of the screen shows a news headline. Tap the headline to see the news live, if the news has a live channel. Tap **×** to close the video. |
 | **⚙ Settings** | Tap to change the language (English or Spanish) and the colours (auto, light or dark). |
@@ -80,10 +80,13 @@ The kitchen screen does not add an item that is already on the list.
 
 **Show one shop or one section**
 
-1. To show one shop, select it in the shop list above the shopping list. The shop list shows only when an item has a shop.
-2. The screen shows the items for that shop, and the items that have no shop.
-3. To show one section, select it in the section list. This list shows only when the items are in two sections or more.
-4. To show all the items again, select **All shops** and **All**.
+1. Tap the funnel button above the shopping list. The filters open.
+2. To show one shop, select it in the shop list. The shop list shows only when an item has a shop.
+3. The screen shows the items for that shop, and the items that have no shop.
+4. To show one section, select it in the section list. This list shows only when the items are in two sections or more.
+5. To show all the items again, select **All shops** and **All**.
+
+NOTE: When a filter is set, the funnel button shows a dot.
 
 CAUTION: **Clear ticked items** removes the items that have a tick from all shops. It also removes the items that the filter hides.
 
@@ -126,7 +129,7 @@ To add an event (only people with a Home Assistant login can do this):
 
 Your phone gets a reminder for each event in your calendar: at 7 pm on the evening before, and 1 hour before an event that has a time. The birthdays and the due date from **Settings** go to all phones.
 
-NOTE: Do not add the birthdays of the kids in Home Assistant. The kitchen screen shows the birthdays and the due date from **Settings** (refer to paragraph 3.5).
+NOTE: Do not add the birthdays of the kids in Home Assistant. The kitchen screen shows the birthdays and the due date from **Settings** (refer to paragraph 3.6).
 
 To add a calendar for a new person: in Home Assistant, go to **Settings → Devices & services → Add integration → Local Calendar** and give it the name of the person. Use the same name as the person in **Settings → People** in Home Assistant, so the reminders go to the correct phone.
 
@@ -140,7 +143,7 @@ To add a calendar for a new person: in Home Assistant, go to **Settings → Devi
 2. Paste the link in the box.
 3. Tap **Show**.
 
-To keep the link for later, tap **Save it to the wish list instead**.
+To keep the link for later, tap **Save it to the wish list instead** (refer to paragraph 3.4).
 
 NOTE: A faster procedure is **Share → Kitchen** (Android), **Share → Home Assistant**, or the "Send to Kitchen" shortcut (iPhone).
 
@@ -173,6 +176,8 @@ When you do a job, tap its tile.
 - **How to** opens this guide.
 - **Settings** and **Update kitchen** (master phones only). **Update kitchen** installs the latest version on the kitchen screen.
 
+NOTE: At this time, all phones on the home Wi-Fi are master phones. Refer to README.md to change this.
+
 ### 3.2 The Timers tab
 
 To start a timer, do one of these steps:
@@ -185,6 +190,8 @@ Running timers show at the top of the tab. Tap **+1 min** to add one minute, or 
 NOTE: The alarm sounds on the kitchen screen. It does not sound on your phone.
 
 ### 3.3 The List tab
+
+The List tab has two lists. Tap **Shopping** or **Wish list** at the top to change between them.
 
 **Add items**
 
@@ -207,7 +214,8 @@ You can type an icon with the name (for example "Bananas 🍌"). The list keeps 
 
 **Add an item that you buy frequently**
 
-Tap its **+** button below the box. For example, **+ Milk**.
+1. Tap **Buy again** below the box. The buttons open.
+2. Tap the **+** button of the item. For example, **+ Milk**.
 
 NOTE: An item gets a button after you put a tick on it and clear it one time.
 
@@ -221,13 +229,35 @@ NOTE: An item gets a button after you put a tick on it and clear it one time.
 - Tap **✕** to remove one item.
 - Tap **↕** to move an item to a different section of the shop. The list keeps this selection for the next time.
 
-You can show one shop or one section, as on the kitchen screen (refer to paragraph 2.5).
+To show one shop or one section, tap the funnel button below the box, as on the kitchen screen (refer to paragraph 2.5).
 
 The list shows the sections in this sequence: fruit and vegetables, bakery, meat and fish, dairy and eggs, pantry, frozen, drinks, household, pets, then other sections from Grocy, then other.
 
 NOTE: The Home Assistant app shows the same list in **To-do lists → Shopping list**. Grocy shows it in **Shopping list**. You can change the list in all these places.
 
-### 3.4 The Recipes tab
+### 3.4 The wish list
+
+The wish list keeps the things that you want to buy later. Open it on the **List** tab: tap **Wish list**. On the kitchen screen, tap the star.
+
+**Add a wish**
+
+1. Type the name, a link (and a second link if necessary), and the price. All of them are optional, but you must give a name or a link.
+2. Select the priority: **High**, **Medium** or **Low**.
+3. Tap **Add**.
+
+You can also paste a link on the **Today** tab and tap **Save it to the wish list instead**. The kitchen gets the name and the price from the shop page.
+
+NOTE: If the shop page does not give the name or the price, the wish shows **⚑ check**. Tap **✎** and type the missing items. When you save a price, the flag goes away.
+
+**Change the wish list**
+
+- The list shows the wishes in groups: high priority, then medium, then low.
+- Select a different priority or section in the lists adjacent to a wish.
+- Tap **✎** to change the name, the links or the price. Then tap **Save**.
+- Tap **✕** to remove a wish.
+- Tap the funnel button to show one section only.
+
+### 3.5 The Recipes tab
 
 - Tap **Cook** to open a recipe card on the kitchen screen.
 - Type in **Search our recipes**, or tap a meat (for example **Chicken**), to find a recipe.
@@ -242,7 +272,7 @@ NOTE: The Home Assistant app shows the same list in **To-do lists → Shopping l
 
 NOTE: With Grocy, a new or changed card also goes to the recipes in Grocy (refer to paragraph 5.3).
 
-### 3.5 Settings
+### 3.6 Settings
 
 Tap the gear button, then **Settings → Open**. Change the items you need, then tap **Save**.
 The kitchen screen shows the changes in less than 1 minute.
