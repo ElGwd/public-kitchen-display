@@ -289,6 +289,24 @@ dark = parse_weather({"current": {"time": "2026-10-31T14:15", "temperature_2m": 
                       "daily": {"temperature_2m_max": [20, 25], "temperature_2m_min": [9, 12],
                                 "precipitation_probability_max": [0, 0], "weather_code": [0, 0]}})
 assert dark["night"] is True and "night" not in dark["hours"][0] and dark["hours"][1]["night"] is True
+from datetime import datetime as _dt
+from app import parse_ptv, ptv_url, household_in
+pt = {"stops": {"1104": {"stop_name": "Richmond Station"}}, "routes": {"5": {"route_name": "Frankston"}},
+      "directions": {"7": {"direction_name": "Flinders Street"}},
+      "departures": [{"route_id": 5, "direction_id": 7, "platform_number": 3, "scheduled_departure_utc": "2026-12-12T03:10:00Z"},
+                     {"route_id": 5, "direction_id": 7, "scheduled_departure_utc": "2026-12-12T03:04:00Z",
+                      "estimated_departure_utc": "2026-12-12T03:06:30Z"},
+                     {"route_id": 5, "scheduled_departure_utc": "2026-12-12T02:55:00Z"}]}
+assert parse_ptv(pt, _dt.fromisoformat("2026-12-12T03:00:00+00:00").timestamp()) == {"stop": "Richmond Station", "next": [
+    {"route": "Frankston", "to": "Flinders Street", "minutes": 6, "platform": ""},
+    {"route": "Frankston", "to": "Flinders Street", "minutes": 10, "platform": "3"}]}
+import hashlib, hmac
+kitchen.PTV_DEV_ID, kitchen.PTV_KEY = "1000", "secret"
+assert ptv_url("/v3/departures/route_type/0/stop/1104?max_results=3") == (
+    "https://timetableapi.ptv.vic.gov.au/v3/departures/route_type/0/stop/1104?max_results=3&devid=1000&signature="
+    + hmac.new(b"secret", b"/v3/departures/route_type/0/stop/1104?max_results=3&devid=1000", hashlib.sha1).hexdigest().upper())
+assert household_in({"ptv": {"stop": "1104", "route": "2"}})["ptv"] == {"stop": 1104, "route": 2}
+assert "ptv" not in household_in({"ptv": {"stop": ""}})
 from app import save, site_of
 assert site_of("http://localhost/recipes/a.html") == site_of(CARDS_URL + "a.html") == "Our recipes"
 from app import LOCAL

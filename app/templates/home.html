@@ -190,6 +190,7 @@
     <div id="weather"></div>
     <div id="holiday"></div>
     <div id="traffic"></div>
+    <div id="ptv"></div>
     <nav>
       <button class="go" onclick="location.href='/recipes'">Our recipes</button>
     </nav>
@@ -427,6 +428,10 @@
         if (t.path && t.path.length && window.L) trip.addEventListener('click', () => routeMap(t.path));
         drives.append(trip);
       }
+      const ptv = d.ptv, ptvBox = document.getElementById('ptv'), next = ptv && ptv.next || [];
+      ptvBox.replaceChildren(...(ptv ? [tile(next.length ? (next[0].minutes ? `${next[0].minutes} min` : 'Now') : 'None',
+        [ptv.stop, next.length ? `${next[0].route}${next[0].to ? ' to ' + next[0].to : ''}` : '',
+         next.length > 1 ? `then ${next.slice(1).map(x => x.minutes).join(', ')} min` : ''].filter(Boolean).join('\n'))] : []));
       const now = new Date();
       // the household's pets: every job, always: done, due now (tap it), or due later today
       const pets = d.pets || [], petPanel = document.getElementById('pets');
