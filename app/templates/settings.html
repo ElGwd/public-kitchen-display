@@ -164,6 +164,7 @@
     if (news.feed || news.live) newsOther = match < 0;   // typed by hand earlier, or just picked "Other…"
     const preset = !house.news ? 'none' : newsOther ? 'other' : String(match);
     const bins = house.bins || {night: 4, from_hour: 15, names: []};
+    const ptv = house.ptv || {stop: '', route: 0};
     const newsName = !house.news ? 'No news' : newsOther ? (news.name || 'Other') : PRESETS[match] ? PRESETS[match].name : 'Other';
     form.replaceChildren(
       card('home', 'Home', home.name || 'Not set', 'Where the kitchen is: for the weather, drive times and public holidays.',
@@ -235,6 +236,11 @@
         el('div', {className: 'fields'}, choice('Bin night', DAYS.map((d, i) => [i, d]), bins.night, v => { house.bins = {...house.bins || bins, night: +v}; }),
            hours('Tile shows from', bins.from_hour ?? 15, v => { house.bins = {...house.bins || bins, from_hour: v}; })),
         field('A night the first bin went out', bins.start, v => { house.bins = {...house.bins || bins, start: v}; }, {type: 'date'})),
+      card('ptv', 'Public transport', ptv.stop ? `Stop ${ptv.stop}` : 'Not set',
+        'The next departures from one Victorian stop, under the drive times on the screen. Needs PTV_DEV_ID and PTV_KEY in the Pi\'s kitchen-display.conf.',
+        el('div', {className: 'fields'},
+           field('Stop number', ptv.stop, v => { house.ptv = {...house.ptv || ptv, stop: v}; }, {type: 'number'}),
+           choice('Mode', ['Train', 'Tram', 'Bus', 'V/Line', 'Night bus'].map((m, i) => [i, m]), ptv.route, v => { house.ptv = {...house.ptv || ptv, route: +v}; }))),
     );
   }
 

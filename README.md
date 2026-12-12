@@ -339,7 +339,7 @@ Your settings in `/etc/kitchen-display.conf` and your recipe cards are kept eith
 ## Settings
 The household (home, people, pets, kids, news, bins, note stickers) is set on the phone page: **gear button → Settings**,
 and kept in `~/.local/share/kitchen-display/household.json`. Keys and screen options (zoom, AirPlay name, TomTom,
-DeepL, Gemini), `HA_URL`, `GROCY_URL` and `GROCY_SHOP` are in `/etc/kitchen-display.conf`: edit, then reboot. The Grocy
+PTV, DeepL, Gemini), `HA_URL`, `GROCY_URL` and `GROCY_SHOP` are in `/etc/kitchen-display.conf`: edit, then reboot. The Grocy
 API key is the file `grocy_key` in the data folder.
 
 ## Master phones
