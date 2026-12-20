@@ -1728,6 +1728,7 @@ def household():
     "home": {"name", "lat", "lon", "holidays": country-state like "AU-VIC"},
     "news": {"name", "feed": RSS address, "live": a YouTube channel's /live page, "channel": its id},
     "bins": {"night": weekday with Sunday 0, "from_hour", "names": [bins taking turns by week], "start": a night names[0] went out},
+    "ptv": {"stop": PTV stop number, "route": PTV mode: 0 train, 1 tram, 2 bus, 3 V/Line, 4 night bus},
     "sticker_notes": [{"id", "text"}]: notes an NFC sticker or tag puts on the screen, e.g. tapped when the dishwasher goes on}.
     No file, or a part left out, is an empty household: nothing about any one home is written in this code."""
     return load("household.json", {})
@@ -1859,6 +1860,10 @@ def household_in(d):
             nid = next(f"{base}-{n}" if n else base for n in range(100) if (f"{base}-{n}" if n else base) not in used)
         used.add(nid)
         out["sticker_notes"].append({"id": nid, "text": text})
+    ptv = d.get("ptv") if isinstance(d.get("ptv"), dict) else {}
+    if ptv.get("stop") not in (None, ""):
+        out["ptv"] = {"stop": int(number_in(ptv["stop"], 1, 999999, "The PTV stop number")),
+                      "route": int(number_in(ptv.get("route", 0), 0, 4, "The PTV mode"))}
     home = place_in(d.get("home"), "Home")
     if home:
         region = str((d.get("home") or {}).get("holidays") or "").upper().strip()
@@ -1900,7 +1905,7 @@ def api_household():
         return reply(False, str(e), 400)
     with data_lock:
         save("household.json", house)
-    for name in ("weather", "news", "live", "holidays", "traffic"):   # the screen catches up within 30 seconds
+    for name in ("weather", "news", "live", "holidays", "traffic", "ptv"):   # the screen catches up within 30 seconds
         _info_cache.pop(name, None)
     return reply(True, "Settings saved.")
 
@@ -2107,6 +2112,9 @@ def api_translate():
 # ---------- weather and drive time ----------
 
 TOMTOM_API_KEY = os.environ.get("TOMTOM_API_KEY", "")
+# PTV timetable API (Victorian trains, trams, buses): a dev ID and key from PTV's request form, in kitchen-display.conf
+PTV_DEV_ID = os.environ.get("PTV_DEV_ID", "")
+PTV_KEY = os.environ.get("PTV_KEY", "")
 # shortcut: common WMO codes only, unknown codes show no sky label, add codes when seen
 WEATHER_SKY = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "fog",
                51: "drizzle", 53: "drizzle", 55: "drizzle", 61: "rain", 63: "rain", 65: "heavy rain",
@@ -2175,6 +2183,38 @@ def route_incidents(sections):
         out.append({"kind": "Accident" if crash else INCIDENT_KINDS.get(s.get("simpleCategory"), "Incident"),
                     "delay": round(s.get("delayInSeconds", 0) / 60), "major": s.get("magnitudeOfDelay") == 3})
     return out
+
+
+def ptv_url(path):
+    """PTV wants every request signed: HMAC-SHA1 of the path and devid, with the key, as upper-case hex."""
+    req = f"{path}{'&' if '?' in path else '?'}devid={PTV_DEV_ID}"
+    sig = hmac.new(PTV_KEY.encode(), req.encode(), hashlib.sha1).hexdigest().upper()
+    return f"https://timetableapi.ptv.vic.gov.au{req}&signature={sig}"
+
+
+def fetch_ptv():
+    stop = household().get("ptv")
+    if not stop or not PTV_DEV_ID or not PTV_KEY:
+        return None   # no stop set, or no PTV dev ID and key on the Pi: no tile
+    return parse_ptv(get_json(ptv_url(f"/v3/departures/route_type/{stop['route']}/stop/{stop['stop']}?max_results=3")), time.time())
+
+
+def parse_ptv(d, now):
+    """{"stop", "next": the next three departures [{"route", "to", "minutes", "platform"}], soonest first}."""
+    routes, dirs, stops = d.get("routes") or {}, d.get("directions") or {}, d.get("stops") or {}
+    out = []
+    for dep in d.get("departures") or []:
+        at = dep.get("estimated_departure_utc") or dep.get("scheduled_departure_utc")
+        if not at:
+            continue
+        minutes = int((datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp() - now) // 60)
+        if minutes < 0:
+            continue   # already gone
+        out.append({"route": routes.get(str(dep.get("route_id")), {}).get("route_name", ""),
+                    "to": dirs.get(str(dep.get("direction_id")), {}).get("direction_name", ""),
+                    "minutes": minutes, "platform": str(dep.get("platform_number") or "")})
+    name = next((s["stop_name"] for s in stops.values() if s.get("stop_name")), "")
+    return {"stop": name, "next": sorted(out, key=lambda x: x["minutes"])[:3]}
 
 
 def commute_time(holidays, t=None):
@@ -2344,6 +2384,7 @@ def refresh_feeds():
     holidays = cached("holidays", 86400, fetch_holidays) or {}
     cached("weather", 600, fetch_weather)
     cached("news", 900, fetch_news)
+    cached("ptv", 60, fetch_ptv)
     if commute_time(holidays):
         cached("traffic", 300, fetch_traffic)
 
@@ -2367,7 +2408,7 @@ def api_info():
     # only reads what watch_feeds() last fetched: cat and note taps redraw at once even with slow internet
     holidays = feed("holidays") or {}
     return jsonify(weather=feed("weather"), traffic=with_waze(feed("traffic") or []) if commute_time(holidays) else [],
-                   news=feed("news"), pets=pet_status(), kids=kids_and_birthdays(), notes=load("notes.json", []),
+                   news=feed("news"), ptv=feed("ptv"), pets=pet_status(), kids=kids_and_birthdays(), notes=load("notes.json", []),
                    sound=sound_state(),
                    calendar={"ha": bool(HA_URL), "soon": calendar_soon(),
                              "calendars": [c["id"] for c in all_calendars()]},
